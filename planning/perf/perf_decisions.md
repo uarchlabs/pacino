@@ -603,30 +603,44 @@ PF-10  Three are compared (Jeff, session-084):
        included, in the CBP framework with CBP's immediate update) 5.3802;
        pacino with the fast path off (the old RTL) 7.8038; pacino at the new
        baseline 7.7283; pacino at the old 8.4173. The steps:
-         twin - TAGE192     1.9810  TAGE's size, layout and rules
-         fp off - twin      2.4236  what pacino adds around TAGE,
-                                    old RTL: the FTB's misses, the
-                                    loop and SC, training at
-                                    resolve, the pipelined history
+         twin - TAGE192     1.9810  pacino's TAGE alone against
+                                    TAGE-SC-L 192 KB (corrected,
+                                    session-087)
+         fp off - twin      2.4236  pacino's SC and loop and the
+                                    front end, old RTL: the FTB's
+                                    misses, training at resolve,
+                                    the pipelined history
          new - fp off      -0.0755  two trees, not additive: the
                                     fast path on (+0.6136, old RTL)
                                     and the rule changes (-0.6890)
          old - new          0.6890  R1, R2, R4, R5, R6, R7
-       Of the new baseline's gap to TAGE192 (4.3291), 1.9810 is TAGE itself
-       and 2.3481 the rest of the front end. Per group in PERF-005's Results
-       Capture. The gap is still not steady across the groups (web 5.5558,
-       media 2.4228), so the extrapolation to SPEC still does not hold. No
-       RTL defect was found in TAGE or SC; the losses were in the rules.
+       Of the new baseline's gap to TAGE192 (4.3291), 1.9810 is pacino's
+       TAGE alone against TAGE-SC-L 192 KB, and 2.3481 pacino's SC, loop
+       predictor and front end. Per group in PERF-005's Results Capture. The
+       gap is still not steady across the groups (web 5.5558, media 2.4228),
+       so the extrapolation to SPEC still does not hold. No RTL defect was
+       found in TAGE or SC; the losses were in the rules.
        AT THE PERF-006 BASELINE (R1 reverted, R8 accepted): pacino 7.7003,
        50Perc conditional MPKI, the mean of the traces, all 105. The gap to
-       TAGE192 is 4.3010 (ratio 2.27): TAGE itself 1.9810, the rest of the
-       front end 2.3200. Per group, pacino / gap to TAGE192: compress 4.0619
-       / 1.3390, fp 7.4917 / 3.3829, infra 5.8371 / 3.4746, int 9.1576 /
-       4.9948, media 3.2277 / 2.4162, web 8.6929 / 5.5180. The gap is still
-       not steady across the groups, so the extrapolation to SPEC still does
-       not hold. The steps above are on PERF-005's tree; R1 measured on
-       PERF-006's tree costs +1.814% cycles for -0.0236 50Perc conditional
-       MPKI.
+       TAGE192 is 4.3010 (ratio 2.27): pacino's TAGE alone against TAGE-SC-L
+       192 KB 1.9810, pacino's SC, loop predictor and front end 2.3200. Per
+       group, pacino / gap to TAGE192: compress 4.0619 / 1.3390, fp 7.4917 /
+       3.3829, infra 5.8371 / 3.4746, int 9.1576 / 4.9948, media 3.2277 /
+       2.4162, web 8.6929 / 5.5180. The gap is still not steady across the
+       groups, so the extrapolation to SPEC still does not hold. The steps
+       above are on PERF-005's tree; R1 measured on PERF-006's tree costs
+       +1.814% cycles for -0.0236 50Perc conditional MPKI.
+       CORRECTED (PA-direct, Jeff, session-087). TAGE192 is not a plain
+       TAGE: it is the full TAGE-SC-L at a 192 KB budget, with SC, IMLI,
+       local histories and a loop predictor (misc/twin_plan.md 1). The twin
+       is pacino's TAGE alone, 16.50 KB, one copy. So the step "twin -
+       TAGE192", labelled "TAGE's size, layout and rules" and read as "TAGE
+       itself", is pacino's TAGE alone against all of TAGE-SC-L at about
+       nine times the storage. The step after it, labelled "what pacino adds
+       around TAGE" and "the rest of the front end", includes pacino's own
+       SC and loop predictor, which TAGE192 also has. The figures stand; the
+       labels above are corrected. PERF-007 (pac_SW_1P) and PERF-008
+       (pac_SW_2P) replace this decomposition.
 
 ## 6. Checking the harness
 
@@ -954,4 +968,6 @@ PF-U11 CLOSED session-086 (Jeff) by PF-15, veneers. It read: "Far
   2026-11-28  session-087, after PERF-006. PF-9: the PERF-006 baseline
               (perf006_r8, R8 accepted); PERF-005's kept as the record of
               the tree with R1. PF-10: the gap at the PERF-006 baseline.
+  2026-11-28  session-087, PA-direct (Jeff). PF-10: the twin's steps
+              relabelled; TAGE192 is TAGE-SC-L 192 KB, not TAGE alone.
 ```

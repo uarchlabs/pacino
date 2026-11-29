@@ -1606,6 +1606,12 @@
 |     |          | pacino's TAGE in the CBP framework (perf_decisions.md    |
 |     |          | PF-10). Before any table or history enlargement. Opened  |
 |     |          | session-086 (PA).                                        |
+|     |          | ANNOTATED session-087 (PA-direct, Jeff): "1.9810 is TAGE |
+|     |          | itself and 2.3481 the front end around it" is wrong.     |
+|     |          | TAGE192 is TAGE-SC-L at 192 KB, so 1.9810 is pacino's    |
+|     |          | TAGE alone against all of it, and 2.3481 includes        |
+|     |          | pacino's SC and loop predictor (perf_decisions.md        |
+|     |          | PF-10).                                                  |
 
 | 46 | ittage_cntrl.sv    | CLOSED. BP-038a did not close this in the tb.    |
 |    | missing trx_type   | Add trx_type input port (logic type) to          |

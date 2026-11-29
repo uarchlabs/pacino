@@ -1,7 +1,7 @@
 # Twin plan: a closer like-for-like comparison with TAGE192
 
 For the PA, to turn into a task and its planning updates. Written in
-session-088, after PERF-006.
+session-087, after PERF-006.
 
 ## 1. The finding
 
@@ -178,3 +178,148 @@ perf/cbp2025_rv_rerun.csv has Status Fail and all-zero counts on every
 mose row (105 of 105), so mose's mean reads 0.0000. Any report over all
 CBP predictors must exclude or flag it. Whether this is already known
 (PF-1) is not checked here.
+
+## 9. Jeff's answers (session-087)
+
+These replace sections 3.2, 3.3 and 7 where they differ.
+
+### 9.1 The goal
+
+An accurate measure of the current pacino design against the CBP
+entries: at N bits, what is the MPKI of a software twin with pacino's
+own predictors. Every configuration reports its storage, N, from a
+storage count, not an estimate.
+
+- Budget is not the concern (section 7 question 1). The 192 KB limit is
+  a competition rule that bounds software designs. The size-matched
+  TAGE-SC-L build of 3.2 is not needed. cbp2016 (64 KB) stays in the
+  report at no cost.
+- No scaling now. The twin is the current design at its current sizes
+  (20.88 KB per slot, 41.75 KB for two slots).
+- No TAGE-only reference (section 7 question 2): 3.3 is dropped.
+- The component set is pacino's own: TAGE, SC, loop predictor and the
+  FTB fast path. TAGE-SC-L's extra parts (SC local-history tables and
+  the rest) are a microarchitecture choice. Comparing pacino's SC
+  against TAGE-SC-L as implemented is the comparison wanted. The twin
+  does not gain parts pacino does not have.
+
+### 9.2 One slot and two slots
+
+The twin is built for both NUM_PRED_SLOTS=1 and NUM_PRED_SLOTS=2
+(section 7 question 4).
+
+- pacino converts to one slot with a parameter change. NUM_PRED_SLOTS
+  is one global parameter: the FTQ, the FTB slots and the predictor
+  copies are all sized by it. The 1P software twin matches the RTL
+  built with NUM_PRED_SLOTS=1.
+- No CBP entry predicts two branches at once. The framework cannot
+  express it: tools/cbp2025/cbp.h:43, get_cond_dir_prediction(), is
+  called once per conditional, with no fetch block. So CBP does not
+  measure what two slots are for (two predictions per cycle). It does
+  measure their cost in accuracy: in 2P each copy is trained only by
+  its own slot's branches, and a branch's history can be split across
+  both copies. 1P against 2P measures that cost.
+- Slot assignment in the 2P twin (option A): the twin rebuilds fetch
+  block formation and slot assignment in software from the FTB entry
+  and block rules in the planning documents, with an ideal FTB (blocks
+  form as the rules say, no capacity misses). The first branch of a
+  block is slot 0 and the second slot 1. The same branch can fall in
+  either slot depending on where its block starts, and so be predicted
+  and trained by either copy; the twin must reproduce that. Not taken:
+  replaying each branch's slot from an RTL run, which would put the
+  FTB's real misses into the twin. The PA names the documents that own
+  block formation and slot assignment.
+
+### 9.3 Names
+
+| name | what it is |
+|---|---|
+| pac_RTL_2P | pacino RTL as built, NUM_PRED_SLOTS=2 (perf006_baseline today) |
+| pac_RTL_1P | pacino RTL built with NUM_PRED_SLOTS=1 |
+| pac_SW_2P | twin2: TAGE + SC + loop + fast path, two copies, slot by option A |
+| pac_SW_1P | twin2, one copy, trained by every conditional |
+| pac_SW_TAGE | the existing twin (TAGE alone, one copy), kept under this name |
+
+A size suffix may be added where it helps, for example
+pac_SW_1P@21K.
+
+## 10. On the PA's feedback (session-087)
+
+### 10.1 The fast path
+
+Agreed: twin_plan 3.1 left the fast path out of the selection. twin2
+models it (section 9.1). Two refinements:
+
+- The size argument should use the measured cost, not the share of
+  mispredicts. PERF-005.md:278-279: of the 17,527,029 fast-path
+  mispredicts, TAGE would have been right on 9,348,826 and wrong on
+  8,178,203. Turning the fast path off saved 0.61 of 8.42 conditional
+  MPKI, about 7%, on the old RTL (PERF-005.md:61-63); it is not
+  measured on the current tree (PERF-005.md 6.1). The 44% is where
+  mispredicts land, not what the fast path costs.
+- Make it a compile switch in twin2. twin2 with it against twin2
+  without it measures the fast path's cost inside the CBP framework,
+  which also bears on PF-5 (the fast-path default).
+- Unbounded capacity, one 3-bit counter per branch, is the right model:
+  it matches the twin's other idealizations and leaves evictions in the
+  FTB-miss step. The counter alone is not enough. twin2 must also
+  reproduce the trust rule (ftb_confidence_override_rules.md: when the
+  fast path decides and when it defers to TAGE), how the counter
+  trains, and whether TAGE and SC still train on a branch the fast
+  path decided. The task should name the documents that set each.
+
+### 10.2 What "front end" still contains
+
+Agreed: the decomposition should list the parts, not call the step one
+thing. Sections 3.1 and 4 named most of them. With 1P and 2P in place,
+pac_RTL_xP - pac_SW_xP contains:
+
+- the FTB's misses (capacity, and branches not yet inserted);
+- training at resolve (late updates);
+- the pipelined history;
+- updates lost in the FTQ scheduler (S5 drops LOW updates past
+  capacity; R1 and R8 in PERF-006). These are updates that never
+  happen, not late ones.
+
+The per-slot split is no longer in this step: pac_SW_2P models it,
+and pac_SW_1P - pac_SW_2P measures it.
+
+Optional, for the task to decide: training at resolve can be modeled
+in twin2 as a fixed update delay, and the pipelined history as a
+delayed history update. Each as a compile switch gives one more
+measured step.
+
+### 10.3 Question 3
+
+Agreed: the PA answers it, and names the documents in the task:
+bp_cluster's p2 and p3 selection, and the SC, fast-path and loop
+decision documents.
+
+### 10.4 The decomposition, as now planned
+
+50Perc conditional MPKI, mean of the 105 traces, each with its N:
+
+```
+  CBP entries (TAGE192, cbp2016, koizumi, ...)  reference points
+  pac_SW_TAGE   pacino TAGE alone, 1P           pac_SW_TAGE - pac_SW_1P:
+                                                what SC, loop and fast
+                                                path add
+  pac_SW_1P     pacino TAGE+SC+loop+fast, 1P    against the entries:
+                                                pacino's design
+  pac_SW_2P     the same, 2P, slot by rule A    pac_SW_2P - pac_SW_1P:
+                                                the cost of two slots
+  pac_RTL_1P    RTL, NUM_PRED_SLOTS=1           pac_RTL_1P - pac_SW_1P:
+  pac_RTL_2P    RTL as built                    the front end (10.2);
+                                                same for 2P
+```
+
+The fast-path switch of 10.1 adds pac_SW_xP with the fast path off.
+
+## 11. Changed in the reference since this plan was written
+
+The jimenez rows of perf/cbp2025_rv_rerun.csv were cai's results: the
+submodule's jimenez/sources.mk built cai's sources. Fixed on the
+submodule's jeff/baseline branch and rerun on the 105 traces; jimenez
+is now 3.3624 (was 3.4396), 0.99 of TAGE192. Details in
+misc/cbp_entries.md sections 4 and 5. PF-1 and PF-10's reference
+standings should say so.

@@ -278,6 +278,8 @@
 # Updated after PERF-006, session-087 (PROJECT_STATUS.md,
 # perf_decisions.md, ftq_decisions.md, fe_decisions.md,
 # ftb_confidence_override_rules.md).
+# Updated session-087, PF-10 labels corrected (PROJECT_STATUS.md,
+# CLOSED_TECH_DEBT.md, perf_decisions.md).
 # CLAUDE.md is checked from the repo root (UNKN) since session-074.
 # Usage: ./check_planning.sh [-v|--verbose] [root]
 #   root     the repo root, the directory that contains planning/;
@@ -321,8 +323,8 @@ UNKN="."
 # <location> is one of PLAN ARCH INTF TEST VERF SHOW OBSV PDOC PERF MISC UNKN. Blank lines and # are ignored.
 read -r -d '' FILES <<'EOF'
 PLAN  PROJECT_CORE.md                   7f8b5a2413fc
-PLAN  PROJECT_STATUS.md                 6985af846152
-PLAN  CLOSED_TECH_DEBT.md               217465133dc3
+PLAN  PROJECT_STATUS.md                 926e395c96ed
+PLAN  CLOSED_TECH_DEBT.md               10b9dc07e24c
 PLAN  BLOG_GENERATION_PROCESS.md        830739c19059
 
 UNKN  CLAUDE.md                         f272df29b804
@@ -398,7 +400,7 @@ OBSV  new_user_decisions.md           77e5b27cdb2e
 SHOW  fe_demo_scenarios.md            575baed326ea
 SHOW  showcase_release_decisions.md   5aed9f2b3171
 
-PERF  perf_decisions.md               c1f9a4d2ad69
+PERF  perf_decisions.md               bbf2f6f9fd08
 
 EOF
 

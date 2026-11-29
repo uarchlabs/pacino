@@ -16,6 +16,57 @@ along with the latest session_handoff-NNN.md and CLAUDE.md.
 Paste PROJECT_CORE.md only when methodology is under discussion.
 
 ---
+## Session-087, continued: twin plan ruled; PF-10 labels corrected.
+
+THE TWIN PLAN (misc/twin_plan.md, the IA's). TAGE192 is the full
+TAGE-SC-L at 192 KB, so comparing it with a twin of pacino's TAGE alone
+is not like for like. Jeff's answers, given through the plan's revision
+and this session:
+
+- THE GOAL: an accurate measure of the current pacino design against the
+  CBP entries: at N bits, the MPKI of a software twin with pacino's own
+  predictors, N from a storage count, not an estimate. No size-matched
+  TAGE-SC-L build, no scaling, no TAGE-only reference. The component set
+  is pacino's own: TAGE, SC, the loop predictor and the FTB fast path;
+  the twin gains no part pacino does not have.
+- ONE SLOT AND TWO: twins for NUM_PRED_SLOTS 1 and 2. In the 2P twin,
+  block formation and slot assignment are rebuilt from the planning
+  rules with an ideal FTB, so a branch can fall in either slot. Names:
+  pac_RTL_2P (the RTL as built), pac_RTL_1P, pac_SW_2P, pac_SW_1P,
+  pac_SW_TAGE (the existing twin).
+- RULED (Jeff, session-087): "two tasks". PERF-007: pac_SW_1P, its
+  fast-path compile switch, the check that it reproduces pac_SW_TAGE
+  with SC, loop and fast path off, and pac_RTL_1P. PERF-008: pac_SW_2P
+  with block formation.
+- RULED (Jeff, session-087): "accept history recommendation". The twins
+  use pacino's per-block history bundle (bp_history_decisions.md), not
+  CBP's per-conditional history. pac_SW_TAGE is rebuilt the same way
+  (Jeff: "yes"), so the step from it to pac_SW_1P stays comparable.
+- RULED (Jeff, session-087): "accept fast path recommendation". The
+  fast-path conf counter is keyed by (block start, slot), as an FTB
+  entry's field is, with unbounded capacity.
+
+PA-DIRECT CORRECTION (Jeff, session-087: "i accept that
+recommendation"): perf_decisions.md PF-10 labelled twin - TAGE192
+(1.9810) "TAGE's size, layout and rules" and the next step "the front
+end"; TD#218's closing text and the session-087 entries repeat it. The
+first step is pacino's TAGE alone against TAGE-SC-L 192 KB; the second
+includes pacino's SC and loop predictor. PF-10 relabelled and TD#218
+annotated; the figures stand. The PA's own reading in session-087 (that
+enlarging TAGE could close only part of the gap) rested on the wrong
+label and is withdrawn.
+
+NOT YET RECORDED: the jimenez rerun (misc/cbp_entries.md 4-5; jimenez
+3.3624, was 3.4396) in PF-1 and PF-10's standings, and the mose rows
+(Fail on all 105) against PF-1; both with PERF-007.
+
+Documents changed, every one in check_planning.sh with its new checksum:
+PROJECT_STATUS.md, CLOSED_TECH_DEBT.md, perf_decisions.md.
+
+Next free: BP-155, SYS-003, DOC-017, INFRA-017, TOOLS-008, PERF-007,
+TD#224.
+
+---
 ## Session-087, continued: PERF-006 recorded.
 
 PERF-006 COMPLETE. regress.sh: 303 targets, 0 new failures, RESULT: PASS
