@@ -81,7 +81,8 @@ CXXOPT  := -O2 -std=c++17 -Wall -Wextra
 PERFSRC := src
 
 .DEFAULT_GOAL := all
-.PHONY: all tools pt_gen harness twin digest clean FORCE
+.PHONY: all tools pt_gen harness twin twin_block_test twin_loop_test digest \
+        clean FORCE
 
 all: tools pt_gen harness
 
@@ -188,20 +189,88 @@ $(HBIN): $(H_DEPS) $(STAMP_H)
 	  -LDFLAGS -lz $(H_SV) $(H_CXX) $(VSILENCE)
 	$(Q)$(HBIN) --stamp
 
-# ---- THE TWIN (PERF-005 Phase 4) --------------------------------------
-# pacino's TAGE alone as a CBP2025 predictor (perf/src/twin). Built from
-# a COPY of tools/cbp2025's framework (lib, scripts, Makefile, cbp.h) in
-# build/twin_cbp, never in the submodule: bin/cbp.pacino_twin there.
-TWIN_DIR := $(BUILD)/twin_cbp
-TWIN_CBP := $(RVA_ROOT)/tools/cbp2025
+# ---- THE TWINS (PERF-005 Phase 4, PERF-007) ---------------------------
+# pacino's predictors as CBP2025 predictors (perf/src/twin): one source,
+# one entry per twin, each with its switches (pac_cfg.h). Built from a
+# COPY of tools/cbp2025's framework (lib, scripts, Makefile, cbp.h) in
+# build/twin_cbp, never in the submodule: bin/cbp.<twin> there. The
+# framework's Makefile tracks no header, so each twin's objects and binary
+# are removed first and every twin is rebuilt from the source as it
+# stands.
+#   pac_sw_p005  the PERF-005 mode: TAGE alone, the branch PC, PERF-005's
+#                history (PERF-007 Phase 1, against perf005_twin.csv)
+TWIN_DIR  := $(BUILD)/twin_cbp
+TWIN_CBP  := $(RVA_ROOT)/tools/cbp2025
+TWIN_INC  := -I$(abspath $(PERFSRC)/twin) -I$(abspath $(HSRC))
+TWIN_SRCS := $(PERFSRC)/twin/cond_branch_predictor_interface.cc \
+             $(PERFSRC)/twin/sources.mk
+TWIN_OFF  := -DPAC_TWIN_SC=0 -DPAC_TWIN_LOOP=0 -DPAC_TWIN_FAST=0
+#   pac_sw_tage  pac_SW_TAGE: TAGE alone in pacino's blocks, block-start
+#                PC, per-block history (PERF-007 Phase 2)
+#   pac_dg_hist  diagnostic: pac_SW_TAGE with the branch PC and PERF-005's
+#                aging, so only the history differs from pac_sw_p005
+#   pac_dg_brpc  diagnostic: pac_SW_TAGE with the branch PC (its own aging)
+#   pac_sw_1p        pac_SW_1P: TAGE, SC, the loop predictor and the fast
+#                    path, one slot (PERF-007 Phase 3)
+#   pac_sw_1p_fpoff  pac_SW_1P with the fast path off
+#   pac_sw_1p_sc     TAGE and SC alone
+#   pac_sw_1p_lp     TAGE and the loop predictor alone
+#   pac_sw_1p_m1, pac_sw_1p_fpoff_m1, pac_sw_1p_lp_m1  the three above
+#                    with the proposed loop rule PAC_TWIN_LP_MINITR=1
+#                    (pac_cfg.h; a RULE CHANGE FOR ACCEPTANCE, not PF-5)
+TWINS     := pac_sw_p005 pac_sw_tage pac_dg_hist pac_dg_brpc pac_sw_1p \
+             pac_sw_1p_fpoff pac_sw_1p_sc pac_sw_1p_lp pac_sw_1p_m1 \
+             pac_sw_1p_fpoff_m1 pac_sw_1p_lp_m1
+DEFS_pac_sw_p005 := -DPAC_TWIN_P005=1 $(TWIN_OFF) -DPAC_TWIN_SLOTS=1
+DEFS_pac_sw_tage := -DPAC_TWIN_P005=0 $(TWIN_OFF) -DPAC_TWIN_SLOTS=1
+DEFS_pac_dg_hist := $(DEFS_pac_sw_tage) -DPAC_TWIN_DIAG_BRPC=1 \
+                    -DPAC_TWIN_DIAG_AGECOND=1
+DEFS_pac_dg_brpc := $(DEFS_pac_sw_tage) -DPAC_TWIN_DIAG_BRPC=1
+TWIN_1P   := -DPAC_TWIN_P005=0 -DPAC_TWIN_SLOTS=1
+DEFS_pac_sw_1p       := $(TWIN_1P) -DPAC_TWIN_SC=1 -DPAC_TWIN_LOOP=1 \
+                        -DPAC_TWIN_FAST=1
+DEFS_pac_sw_1p_fpoff := $(TWIN_1P) -DPAC_TWIN_SC=1 -DPAC_TWIN_LOOP=1 \
+                        -DPAC_TWIN_FAST=0
+DEFS_pac_sw_1p_sc    := $(TWIN_1P) -DPAC_TWIN_SC=1 -DPAC_TWIN_LOOP=0 \
+                        -DPAC_TWIN_FAST=0
+DEFS_pac_sw_1p_lp    := $(TWIN_1P) -DPAC_TWIN_SC=0 -DPAC_TWIN_LOOP=1 \
+                        -DPAC_TWIN_FAST=0
+DEFS_pac_sw_1p_m1       := $(DEFS_pac_sw_1p) -DPAC_TWIN_LP_MINITR=1
+DEFS_pac_sw_1p_fpoff_m1 := $(DEFS_pac_sw_1p_fpoff) -DPAC_TWIN_LP_MINITR=1
+DEFS_pac_sw_1p_lp_m1    := $(DEFS_pac_sw_1p_lp) -DPAC_TWIN_LP_MINITR=1
 twin:
-	@mkdir -p $(TWIN_DIR)/entries/pacino_twin
+	@mkdir -p $(TWIN_DIR)
 	$(Q)rsync -a --exclude '*.o' --exclude '*.a' $(TWIN_CBP)/lib \
 	  $(TWIN_CBP)/scripts $(TWIN_CBP)/Makefile $(TWIN_CBP)/cbp.h $(TWIN_DIR)/
-	$(Q)cp $(PERFSRC)/twin/cond_branch_predictor_interface.cc \
-	  $(PERFSRC)/twin/sources.mk $(TWIN_DIR)/entries/pacino_twin/
-	$(Q)$(MAKE) -C $(TWIN_DIR) ENTRY=pacino_twin \
-	  TWIN_INC="-I$(abspath $(PERFSRC)/twin) -I$(abspath $(HSRC))"
+	$(Q)for t in $(TWINS); do \
+	  mkdir -p $(TWIN_DIR)/entries/$$t && \
+	  cp $(TWIN_SRCS) $(TWIN_DIR)/entries/$$t/ && \
+	  rm -rf $(TWIN_DIR)/build/$$t $(TWIN_DIR)/bin/cbp.$$t || exit 1; \
+	done
+	$(Q)set -e; $(foreach t,$(TWINS),$(MAKE) -C $(TWIN_DIR) ENTRY=$(t) \
+	  TWIN_INC="$(TWIN_INC)" TWIN_DEFS="$(DEFS_$(t))";)
+
+# THE BLOCK TEST (PERF-007 Phase 2): the directed test of the twin's block
+# formation (src/twin/block_test.cc, pac_block.h), at both slot counts.
+# Built and run; exit 0 only when every check passes.
+BLOCK_TEST := $(BUILD)/twin_block_test
+twin_block_test:
+	@mkdir -p $(BUILD)
+	@echo "[compiling]  $(BLOCK_TEST)"
+	$(Q)$(CXX) $(CXXOPT) -I$(PERFSRC)/twin -o $(BLOCK_TEST) \
+	  $(PERFSRC)/twin/block_test.cc
+	$(Q)$(BLOCK_TEST)
+
+# THE LOOP TEST (PERF-007 Phase 3): the directed test of the proposed loop
+# rule PAC_TWIN_LP_MINITR (src/twin/loop_test.cc, pac_loop.h), run at the
+# proposed value 1. At 0 (the current rule) its case Z fails.
+LOOP_TEST := $(BUILD)/twin_loop_test
+twin_loop_test:
+	@mkdir -p $(BUILD)
+	@echo "[compiling]  $(LOOP_TEST)"
+	$(Q)$(CXX) $(CXXOPT) -I$(PERFSRC)/twin -I$(HSRC) -o $(LOOP_TEST) \
+	  $(PERFSRC)/twin/loop_test.cc
+	$(Q)$(LOOP_TEST) 1
 
 # The stamp of the trees as they stand, with no build (TD#210): compare
 # it with a baseline row's sha, dirty and input_digest.

@@ -514,11 +514,11 @@ enum Rsn : uint8_t {
   R_C_LOOP_P2, R_C_LOOP_P1, R_C_FP, R_C_FTB_NORDY, R_C_FTB_BID,
   R_C_TG_P1, R_C_TG_P2, R_C_TG_P3, R_C_TG_P4, R_C_TG_A0, R_C_TG_A1,
   R_C_TG_A2, R_C_TG_A3, R_C_TG_T0, R_C_SC_TG_GEN, R_C_SC_TG_HI,
-  R_C_SC_TG_MED, R_C_SC_FTB, R_C_UBTB, R_C_NONE_MISS, R_C_NONE_PD,
-  R_C_OTHER,
+  R_C_SC_TG_MED, R_C_SC_FTB, R_C_FTB_KIND, R_C_UBTB, R_C_NONE_MISS,
+  R_C_NONE_PD, R_C_OTHER,
   R_J_FTB, R_J_UBTB, R_J_NONE_MISS, R_J_NONE_PD, R_J_OTHER,
-  R_R_RAS_P2, R_R_RAS_P1, R_R_RAS_P1RET, R_R_FTB_NOPEEK, R_R_UBTB,
-  R_R_NONE_MISS, R_R_NONE_PD, R_R_OTHER,
+  R_R_RAS_P2, R_R_RAS_P1, R_R_RAS_P1RET, R_R_FTB_NOPEEK, R_R_FTB_KIND,
+  R_R_UBTB, R_R_NONE_MISS, R_R_NONE_PD, R_R_OTHER,
   R_I_ITTAGE, R_I_FTB_NORDY, R_I_FTB_BID, R_I_FTB_NOHIT, R_I_UBTB,
   R_I_NONE_MISS, R_I_NONE_PD, R_I_OTHER,
   R_N
@@ -528,11 +528,11 @@ const char* RSN_NAME[R_N] = {
   "c_ftb_tage_bid", "c_tage_prm_t1", "c_tage_prm_t2", "c_tage_prm_t3",
   "c_tage_prm_t4", "c_tage_alt_t0", "c_tage_alt_t1", "c_tage_alt_t2",
   "c_tage_alt_t3", "c_tage_t0", "c_sc_tage_gen", "c_sc_tage_hi",
-  "c_sc_tage_med", "c_sc_ftb", "c_ubtb", "c_none_miss", "c_none_pd",
-  "c_other",
+  "c_sc_tage_med", "c_sc_ftb", "c_ftb_kind", "c_ubtb", "c_none_miss",
+  "c_none_pd", "c_other",
   "j_ftb", "j_ubtb", "j_none_miss", "j_none_pd", "j_other",
-  "r_ras_p2", "r_ras_p1", "r_ras_p1ret", "r_ftb_nopeek", "r_ubtb",
-  "r_none_miss", "r_none_pd", "r_other",
+  "r_ras_p2", "r_ras_p1", "r_ras_p1ret", "r_ftb_nopeek", "r_ftb_kind",
+  "r_ubtb", "r_none_miss", "r_none_pd", "r_other",
   "i_ittage", "i_ftb_it_nordy", "i_ftb_it_bid", "i_ftb_it_nohit",
   "i_ubtb", "i_none_miss", "i_none_pd", "i_other"};
 // The source each reason belongs to (bp_pred_src_e); *_other carries
@@ -541,9 +541,10 @@ constexpr uint8_t S_UB = 0, S_LP = 1, S_FT = 2, S_TG = 3, S_SC = 4,
                   S_IT = 5, S_RS = 6, S_NO = 7, S_ANY = 8;
 const uint8_t RSN_SRC[R_N] = {
   S_LP, S_LP, S_FT, S_FT, S_FT, S_TG, S_TG, S_TG, S_TG, S_TG, S_TG,
-  S_TG, S_TG, S_TG, S_SC, S_SC, S_SC, S_SC, S_UB, S_NO, S_NO, S_ANY,
+  S_TG, S_TG, S_TG, S_SC, S_SC, S_SC, S_SC, S_FT, S_UB, S_NO, S_NO,
+  S_ANY,
   S_FT, S_UB, S_NO, S_NO, S_ANY,
-  S_RS, S_RS, S_RS, S_FT, S_UB, S_NO, S_NO, S_ANY,
+  S_RS, S_RS, S_RS, S_FT, S_FT, S_UB, S_NO, S_NO, S_ANY,
   S_IT, S_FT, S_FT, S_FT, S_UB, S_NO, S_NO, S_ANY};
 
 // ---- THE RECORD (PERF-003, PF-18) ------------------------------------
@@ -573,6 +574,14 @@ struct FRec {
   FSlot    s[NPS];
   uint64_t seq = 0;           // writes: requests and corrections
   uint64_t req_seq = 0;       // requests
+  // PERF-007: the slots as they stood before the last predecode
+  // correction, and its cycle. A correction lands in the FTQ entry at the
+  // end of its cycle, so a backend redirect in that cycle reads the entry
+  // without it (ftq_npc.sv correction, redir_entry); the rule model's
+  // corrected bundle (A) reads these then.
+  int64_t  corr_cyc = -1;
+  bool     pre_val[NPS] = {};
+  uint8_t  pre_pos[NPS] = {};
 };
 
 // THE VERDICT: the next PC the record predicts for a branch at position
@@ -630,13 +639,16 @@ FVerdict fr_verdict(const FRec& e, uint8_t pos, uint64_t pc) {
 //                (tage_alt_comp) by tage_using_primary. SC: an override
 //                at p3 (sc_pred_tkn differs from the p2 direction,
 //                1465-1470) of TAGE's direction by corner (sc_chooser),
-//                or of the FTB direction. UBTB: the p1 slot, the FTB
-//                not answering. NONE: no slot at the position (a miss),
+//                or of the FTB direction. FTB at p2 with the slot of
+//                another type (PERF-007, c_ftb_kind). UBTB: the p1 slot,
+//                the FTB not answering. NONE: no slot at the position (a miss),
 //                or a slot predecode rewrote (ftq_ifu.sv W1).
 //   jump         FTB at p2; UBTB at p1; NONE as above
 //   return       RAS at p2 (the peek, 1251-1256), at p1 (the TOS, 878-
 //                883) or by the p1 return redirect (1311-1324, 1363-
-//                1368); FTB at p2 with no peek; UBTB at p1 with no TOS
+//                1368); FTB at p2 with no peek, or with the slot of
+//                another type (PERF-007, r_ftb_kind); UBTB at p1 with no
+//                TOS
 //   indirect     ITTAGE at p2; FTB at p2 by ITTAGE's response absent,
 //                for another entry or a miss (1227-1229, 1258-1261);
 //                UBTB at p1; NONE as above
@@ -664,6 +676,11 @@ uint8_t classify(const FRec& e, const FVerdict& v, uint8_t cls, int& extra) {
     if (v.src == S_LP) return f2 ? (d.lp ? R_C_LOOP_P2 : R_C_OTHER)
                                  : R_C_LOOP_P1;
     if (v.src == S_UB) return f2 ? R_C_OTHER : R_C_UBTB;
+    // PERF-007: an FTB slot at p2 of another type than COND (an FTB
+    // alias, VA bits 58-40 outside the region tag, TD#122), its target
+    // right, so predecode raises no M3 (ifu_f3.sv 37-38): seen with the
+    // oracle, which forces the slot's direction and target, not its type.
+    if (v.src == S_FT && f2 && fs.type != rv::BT_COND) return R_C_FTB_KIND;
     if (!f2 || !d.cond || d.lp) return R_C_OTHER;
     bool sc_ans = d.p3 && d.p3cond && d.schit && !d.hold;
     if (v.src == S_FT) {
@@ -699,6 +716,13 @@ uint8_t classify(const FRec& e, const FVerdict& v, uint8_t cls, int& extra) {
       if (f2) return d.pkv ? R_R_RAS_P2 : R_R_OTHER;
       return (d.p2 && d.p1ret) ? R_R_RAS_P1RET : R_R_RAS_P1;
     }
+    // PERF-007: an FTB slot at p2 of another type than a return (an FTB
+    // alias: VA bits 58-40 are outside the region tag, TD#122) never
+    // takes the RAS peek (bp_cluster.sv 1292-1297), and predecode does
+    // not catch it (a JALR is never M1, ifu_f3.sv 29-33).
+    if (v.src == S_FT && f2 && fs.type != rv::BT_RETURN &&
+        fs.type != rv::BT_RETURN_CALL)
+      return R_R_FTB_KIND;
     if (v.src == S_FT) return (f2 && !d.pkv) ? R_R_FTB_NOPEEK : R_R_OTHER;
     if (v.src == S_UB) return f2 ? R_R_OTHER : R_R_UBTB;
     return R_R_OTHER;
@@ -1290,6 +1314,11 @@ int main(int argc, char** argv) {
       if (!e.valid) c.no_record++;
       e.taken_val = false;
       e.taken_pos = 0;
+      e.corr_cyc = int64_t(cyc);
+      for (int s = 0; s < NPS; s++) {
+        e.pre_val[s] = e.s[s].val;
+        e.pre_pos[s] = e.s[s].pos;
+      }
       for (int s = NPS - 1; s >= 0; s--) {
         // PERF-005: a slot predecode rewrote (ftq_ifu.sv W1, PRED_NONE)
         // or killed loses its decision; a slot kept as it was keeps it.
@@ -1635,10 +1664,16 @@ int main(int argc, char** argv) {
       // slot before the named position, then the resolved bit
       // (bp_history_decisions.md 3.5; RB_CORR_BITS 2).
       if (rd.cause == 0 && !rd.self) {
+        // PERF-007: the entry as registered in this cycle, without a
+        // predecode correction of the same cycle (FRec corr_cyc).
         const FRec& fe = frec[rd.idx];
+        const bool pre = fe.corr_cyc == int64_t(cyc);
         THb hb;
-        for (int s = 0; s < NPS; s++)
-          if (fe.s[s].val && fe.s[s].pos < rd.pos) { hb.n = 1; break; }
+        for (int s = 0; s < NPS; s++) {
+          bool v = pre ? fe.pre_val[s] : fe.s[s].val;
+          uint8_t p = pre ? fe.pre_pos[s] : fe.s[s].pos;
+          if (v && p < rd.pos) { hb.n = 1; break; }
+        }
         if (rd.taken) hb.tkn |= uint8_t(1u << hb.n);
         hb.n++;
         hbA[rd.idx & 63] = hb;
