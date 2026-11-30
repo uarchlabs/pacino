@@ -70,6 +70,12 @@ PF-1   Pacino takes the CBP workload traces and the CBP reference
        every training trace, in its golden results and in the reruns
        alike (an assertion in perceptron.h), so it cannot be compared.
        Cai and Jimenez give identical results, golden and rerun.
+       CORRECTED (session-087, after PERF-007): that was a build error,
+       not two predictors agreeing. The submodule's jimenez/sources.mk
+       built cai's sources (misc/cbp_entries.md 4-5). Fixed on
+       jeff/baseline (e38a36a) and rerun on the 105 traces: jimenez
+       3.3624 50Perc conditional MPKI (was cai's 3.4396). TD#216
+       closed.
 
 PF-2   Perf scripts live in tools/ with pacino's other scripts, the
        first being tools/scan_traces.py. Perf data, the trace
@@ -400,6 +406,17 @@ PF-5   A measured configuration is named by a release tag, <tag>, for
        somewhat contrived environment. We will address this once we have a
        standalone performance model and can correlate the designs."
        Revisited with the standalone model (PF-U9); TD#221.
+       MEASURED IN THE SOFTWARE TWIN BY PERF-007 (pac_SW_1P, one slot,
+       PF-10): the fast path costs +1.6679 50Perc conditional MPKI (6.6802
+       on, 5.0122 off). A saturated conf field overrides TAGE and SC, which
+       predict the branch better from history; on int_19 the fast path
+       decides 4,967,527 of 5,852,871 conditionals, and of 322,102 differing
+       predictions the fast-path-off build is right on 306,985. READING
+       (PA): an upper bound on the RTL's cost. The twin's counters are never
+       evicted and train on every resolution; the RTL's are re-allocated
+       weak after an FTB miss, and S5 drops LOW updates. Not measured on
+       the current RTL tree. The ruling above stands until Jeff rules again
+       (TD#221).
 
 ## 4. Measurement
 
@@ -437,6 +454,8 @@ PF-6   The metrics are MPKI overall and MPKI per predictor (Jeff,
        2 of a counted outcome. PERF_TH_LAG_OLD=1 runs the history check with
        the model before R6. A decision probe reads the cluster's own signal
        where an oracle force reaches the decision (w_ras_peek_valid_p2).
+       Columns added by PERF-007: rs_ and rm_ c_ftb_kind and r_ftb_kind,
+       two reasons for the FTB region-tag alias (PF-11).
 
 PF-7   A run warms up and then measures, by the method CBP uses
        where it can be matched, so that results compare with the
@@ -528,6 +547,16 @@ PF-9   A result is keyed by its configuration name (PF-5) and the
        11a6df0f) is the record of the tree without R8: 7.7047, cycles
        1,908,220,205. A study against the baseline uses perf006_r8.sets in
        place of baseline.sets below.
+       THE HARNESS AFTER PERF-007. PERF-007 changed perf/src/harness/
+       perf_fe.cc (the corrected-bundle rule model and two reasons, PF-11),
+       so the tree's digest is no longer bb164193 (80ddd22d at two slots).
+       No simulated column moved: the one-slot study compared row by row,
+       210 rows, before and after; at two slots, three runs (compress_1 to
+       274,600 instructions; infra_6 to 64,913,000; infra_6 oracle to
+       65,709,100) equal perf006_r8's binary on every column but the build
+       identity, cycles included. perf006_r8.csv stays the baseline on that
+       evidence; whether to rerun it on the new harness is open (Jeff).
+       Until then a study against it compares across the two digests.
        HOW TO RUN A STUDY AGAINST THE BASELINE:
          make -C perf harness
          make -C perf digest
@@ -641,6 +670,72 @@ PF-10  Three are compared (Jeff, session-084):
        SC and loop predictor, which TAGE192 also has. The figures stand; the
        labels above are corrected. PERF-007 (pac_SW_1P) and PERF-008
        (pac_SW_2P) replace this decomposition.
+       THE REFERENCE STANDINGS (perf/cbp2025_rv_rerun.csv), 50Perc
+       conditional MPKI, the mean of the 105, with storage N
+       (misc/cbp_entries.md 1; ~ a computed size): koizumi 3.1721 (~191.75
+       KB), seznec 3.3357 (~191.4 KB), man 3.3427 (~173 KB + ~14 KB),
+       jimenez 3.3624 (192 KB; its rerun, PF-1), behrendt 3.3785 (~187
+       KB), ros 3.3854 (~191.6 KB), tage192 3.3992 (TAGE-SC-L, 1,549,847
+       b), cai 3.4396 (~169 KB + 21 KB + unbounded tables), fan 3.5097
+       (186.6 KB), cbp2016 3.7124 (TAGE-SC-L, 523,355 b). mose: Status Fail
+       on all 105 rows, counts zero; not ranked.
+       THE TWINS (PERF-007): perf/src/twin, CBP2025 entries built under
+       perf/build/twin_cbp (make -C perf twin), never in tools/cbp2025.
+       Pacino's predictors from their planning rules, each rule cited in
+       the source: blocks formed by the FTB rules at an ideal FTB (one
+       entry per block start, unbounded, a branch placed before it is
+       predicted), the per-block history bundle, the block start as the PC
+       of TAGE, SC and the loop predictor, the TAGE epoch stepped per block
+       lookup as tage_cntrl does, immediate update, a trap closing the block
+       as RC_TRAP does. Compile switches: SC, loop, fast path, the slot
+       count, and the PERF-005 mode (the branch's own PC, per-branch history
+       and aging), which reproduces perf005_twin.csv exactly. Each build
+       prints its storage N from its own tables. The RTL loop predictor's
+       inv_val (a rollback invalidating every speculative count) is not in
+       the twin; it falls in the front-end step.
+       MEASURED BY PERF-007, AT ONE SLOT, 50Perc conditional MPKI, the mean
+       of the 105, with N:
+         pac_SW_TAGE              5.3719  135,168 b  perf007_sw_tage.csv
+         pac_SW_1P                6.6802  171,008 b  perf007_sw_1p.csv
+         pac_SW_1P fast path off  5.0122  171,008 b
+         TAGE + SC                4.9604  153,600 b
+         TAGE + loop              5.3784  152,576 b
+         pac_RTL_1P               8.2444  171,008 b  perf007_rtl_1p.csv
+         pac_RTL_2P               7.7003  342,016 b  perf006_r8.csv
+       The steps:
+         pac_SW_1P - pac_SW_TAGE   +1.3083  what SC, loop and the fast
+                                            path add: SC -0.4115, loop
+                                            +0.0065, the fast path
+                                            +1.6679 (PF-5)
+         pac_SW_1P - tage192       +3.2810  pacino's design at 171,008 b
+                                            against TAGE-SC-L at
+                                            1,549,847 b; fast path off
+                                            +1.6130; koizumi +3.5081
+         pac_RTL_1P - pac_SW_1P    +1.5642  the front end at one slot:
+                                            the FTB's misses, training at
+                                            resolve, the pipelined
+                                            history, updates the
+                                            scheduler drops
+         pac_RTL_2P - pac_RTL_1P   -0.5441  the second slot in the RTL;
+                                            cycles -14.67% (1P is
+                                            +17.189% over 2P)
+       Per group in PERF-007's Results Capture. pac_SW_TAGE against the
+       PERF-005 twin (-0.0083) is not the history, whose bits are the same
+       at one slot (proven, 0 differences): the epoch stepped per block
+       lookup -0.0166, the block-start PC +0.0082. The PERF-005 twin stepped
+       the epoch per conditional, about 1.6 times too slowly against the
+       RTL.
+       READING (PA, session-087). (1) The fast path is the largest single
+       cost measured so far; the twin's figure is an upper bound on the
+       RTL's (PF-5). (2) The loop predictor buys almost nothing in the twin
+       (+0.0065 alone with TAGE; a proposed rule, TD#224, makes it -0.0384)
+       for 2.13 KB per slot. (3) Pacino's design without the fast path,
+       ideal, is 5.0122 at 171,008 b against cbp2016's 3.7124 at 523,355 b.
+       (4) The second slot is better in the RTL, though twin_plan.md
+       expected two copies to cost accuracy: it has twice the storage and
+       fewer blocks, so fewer lookups and slower aging, against one branch
+       per FTB entry at one slot. PERF-008's pac_SW_2P separates the
+       predictor's share from the front end's.
 
 ## 6. Checking the harness
 
@@ -735,9 +830,34 @@ PF-11  The harness is checked three ways, and a result is not used
          has them, so a rule change changes its check (R2 su_chk_glob, R4
          tu_chk_alc, R6 th_lag). MEASURED on the new baseline, 210 rows:
          every one 0.
-       - THE TWIN CHECK: every twin run passes in the CBP framework, and its
-         instruction and branch counts equal cbp2025_rv_counts.csv
-         (perf/studies/perf005_twin.csv, 105 rows).
+       - THE TWIN CHECK: every twin run passes in the CBP framework,
+         Status Pass on 105 rows, and its instruction and branch counts
+         (Instr, NumBr, 50PercInstr, 50PercNumBr) equal
+         cbp2025_rv_counts.csv; each build prints its storage N. The twins
+         (perf/Makefile twin): pac_sw_p005 (the PERF-005 mode; equals
+         perf005_twin.csv exactly), pac_sw_tage (perf007_sw_tage.csv),
+         pac_sw_1p and its variants _fpoff, _sc, _lp (perf007_sw_1p.csv).
+         A twin with SC, loop and fast path off equals perf007_sw_tage.csv
+         exactly. Directed tests: make -C perf twin_block_test (the block
+         rules at one and two slots, 80 checks) and twin_loop_test.
+         MEASURED by PERF-007: every run passes. This bullet named only
+         perf005_twin.csv, PERF-005's twin, whose source pacino_twin.h
+         PERF-007 replaced.
+       - AT ONE SLOT (PERF-007, pac_RTL_1P, perf007_rtl_1p.csv): every check
+         above applies and is 0 on both sets, 210 rows. Two harness defects
+         were found and fixed, and one class named:
+         the rule model's corrected bundle reads the FTQ entry as
+         registered in the redirect's cycle, without a predecode correction
+         of that same cycle (ftq_npc.sv, redir_entry); before the fix,
+         th_bundle_corr 7,404 / 12,355 at one slot, 0 at two (why 0 at two
+         is open, TD#225). Two reasons for the FTB region-tag alias (VA bits
+         58-40 outside the tag, TD#122's ruling): r_ftb_kind, a return
+         decided at p2 by an FTB slot of another type, which takes no RAS
+         peek (bp_cluster.sv:1292-1297) and is never M1 (TD#146);
+         c_ftb_kind, a conditional decided at p2 by an FTB slot of another
+         type with its target right, so no M3. MEASURED: r_ftb_kind 43 on
+         infra_6 in each set (43 mispredicted), c_ftb_kind 1 on infra_6
+         oracle; every *_other 0.
        The reference results are a yardstick for pacino's MPKI, not a
        check of it: one predictor's mispredictions are not checked
        against another's.
@@ -808,7 +928,8 @@ PF-15  Changing a trace invalidates the published reference results,
        minus the published: mean -0.0214, -0.1090 to +0.1631. cai and
        jimenez in tools/cbp2025 are one binary (the same SHA-256, equal
        MispBr on every trace, in the published results too): the field
-       is ten predictors under eleven names.
+       is ten predictors under eleven names. CORRECTED after PERF-007:
+       a build error, fixed; jimenez rerun (PF-1, TD#216 closed).
 
 PF-16  REMOVED, session-086 (Jeff). It read "the traces run unchanged,
        under Sv57", which does not account for the reach of RISC-V
@@ -970,4 +1091,10 @@ PF-U11 CLOSED session-086 (Jeff) by PF-15, veneers. It read: "Far
               the tree with R1. PF-10: the gap at the PERF-006 baseline.
   2026-11-28  session-087, PA-direct (Jeff). PF-10: the twin's steps
               relabelled; TAGE192 is TAGE-SC-L 192 KB, not TAGE alone.
+  2026-11-30  session-087, after PERF-007. PF-1, PF-15: the jimenez build
+              error corrected, its rerun. PF-5: the fast path measured in
+              the twin. PF-6: the PERF-007 reason columns. PF-9: the
+              harness after PERF-007. PF-10: the reference standings with
+              N, the twins, the one-slot decomposition. PF-11: the twin
+              check, the one-slot checks.
 ```

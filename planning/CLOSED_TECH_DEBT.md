@@ -1612,6 +1612,18 @@
 |     |          | TAGE alone against all of it, and 2.3481 includes        |
 |     |          | pacino's SC and loop predictor (perf_decisions.md        |
 |     |          | PF-10).                                                  |
+| 216 | perf     | CLOSED session-087, after PERF-007. A build error, not   |
+|     |          | one predictor: the submodule's jimenez/sources.mk built  |
+|     |          | cai's sources. Fixed on jeff/baseline (e38a36a) and      |
+|     |          | rerun on the 105 traces: jimenez 3.3624 50Perc           |
+|     |          | conditional MPKI, cai 3.4396 (misc/cbp_entries.md 4-5;   |
+|     |          | perf_decisions.md PF-1, PF-10). Was:                     |
+|     |          | OPEN, REFERENCE. CAI AND JIMENEZ ARE ONE PREDICTOR in    |
+|     |          | tools/cbp2025: the same binary SHA-256, equal MispBr on  |
+|     |          | every trace, in the published results too (PERF-004      |
+|     |          | Phase 6). The reference field is ten predictors under    |
+|     |          | eleven names; outside pacino, report upstream if wanted. |
+|     |          | Opened session-086 (PA).                                 |
 
 | 46 | ittage_cntrl.sv    | CLOSED. BP-038a did not close this in the tb.    |
 |    | missing trx_type   | Add trx_type input port (logic type) to          |

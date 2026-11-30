@@ -6,7 +6,7 @@
  FILE:    PROJECT_STATUS.md
  SOURCE:  various
  STATUS:  DRAFT
- UPDATED: 2026-11-28
+ UPDATED: 2026-11-30
  CONTACT: Jeff Nye
 ```
 
@@ -14,6 +14,71 @@ Updated every session. Paste into Claude.ai at session start,
 along with the latest session_handoff-NNN.md and CLAUDE.md.
 
 Paste PROJECT_CORE.md only when methodology is under discussion.
+
+---
+## Session-087, continued: PERF-007 recorded.
+
+PERF-007 COMPLETE (the software twin at one slot, and pac_RTL_1P).
+regress.sh: 303 targets, 0 new failures, RESULT: PASS, run before the
+harness fixes, which touch only perf_fe.cc (not in regress.sh); no rtl/
+file changed.
+
+- THE TWINS (perf/src/twin, CBP entries under perf/build/twin_cbp):
+  pacino's blocks at an ideal FTB, the per-block history, the
+  block-start PC, each rule cited. The PERF-005 mode reproduces
+  perf005_twin.csv exactly; with SC, loop and fast path off the source
+  reproduces pac_SW_TAGE exactly. Block test 80/80; a mutant fails 33
+  of 76.
+- RESULTS, 50Perc conditional MPKI, the mean of the 105, with N:
+  pac_SW_TAGE 5.3719 (135,168 b); pac_SW_1P 6.6802 (171,008 b), fast
+  path off 5.0122; pac_RTL_1P 8.2444; pac_RTL_2P 7.7003 (342,016 b);
+  tage192 3.3992 (1,549,847 b), cbp2016 3.7124 (523,355 b), koizumi
+  3.1721. Steps: SC -0.4115, loop +0.0065, the fast path +1.6679; the
+  front end at one slot +1.5642; the second slot in the RTL -0.5441 and
+  -14.67% cycles (perf_decisions.md PF-10).
+- pac_SW_TAGE against PERF-005's twin (-0.0083): the history bits are
+  the same at one slot (proven); the TAGE epoch steps per block lookup
+  in the RTL, per conditional in PERF-005's twin (-0.0166); the
+  block-start PC +0.0082.
+- THE FAST PATH costs +1.6679 in the twin, an upper bound on the RTL's
+  (PF-5). Jeff's session-087 ruling stands; TD#221 updated.
+- THE ZERO-TRIP LOOP: the loop predictor trusts a backward branch whose
+  exits are all at count 0 and predicts it not taken over TAGE (fp_6,
+  pc 0x4c66b4). LP_MINITR, a RULE CHANGE FOR ACCEPTANCE, built in the
+  twin only: -0.0595 with the fast path off, -0.0045 with all on; loop
+  mispredicts 1,080,709 -> 157,272. TD#224.
+- PHASE 4, THREE HARNESS CASES, fixed in perf_fe.cc, each tested before
+  and after: (a) the corrected bundle's rule model read a predecode
+  correction of the redirect's own cycle (TD#225: why 0 at two slots);
+  (b), (c) the FTB region-tag alias, two new reasons, r_ftb_kind (43
+  returns on infra_6) and c_ftb_kind (1, oracle). No simulated column
+  moved; at two slots three runs equal perf006_r8's binary (PF-9).
+
+PA ASSESSMENT (session-087): complete; every headline figure checks from
+the Results Capture. One gap under Block 1: LP_MINITR is buildable in the
+RTL and was left as a proposal; its rejected alternative (LP_MIN_ITR 3)
+was not measured. Process: stopped once with cases open, against the
+DONE rule (the handoff note at compaction named the summary as the next
+step); the same CLAUDE.md slips as PERF-005 and PERF-006; 1h20m active,
+26h wall, two full one-slot reruns. perf/studies/perf007_rtl_1p_work/
+holds per-run files under studies/.
+
+FOR JEFF: (1) the fast path: keep the ruling, or one current-tree RTL
+study with ftb_fastpath_en 0 (TD#221); (2) LP_MINITR, accept or reject
+(TD#224); (3) the baseline digest: keep perf006_r8 on PERF-007's
+equivalence evidence, or rerun it on the new harness (PF-9); (4)
+optional, a CLAUDE.md line: before a compaction, the handoff note lists
+every unmet DONE item as the next steps.
+
+Module Status: perf harness gains PERF-007. TECHNICAL DEBT. Closed:
+TD#216 (jimenez fixed and rerun). Updated: TD#221. Opened: TD#224,
+TD#225.
+
+Documents changed, every one in check_planning.sh with its new checksum:
+PROJECT_STATUS.md, CLOSED_TECH_DEBT.md, perf_decisions.md.
+
+Next free: BP-155, SYS-003, DOC-017, INFRA-017, TOOLS-008, PERF-008,
+TD#226.
 
 ---
 ## Session-087, continued: twin plan ruled; PF-10 labels corrected.
@@ -7169,6 +7234,15 @@ RESOLVED by BP-126 (session-077): T0 = 2'b10, TAGE_T0_SRAM_INIT_VALUE
 |                         |             |                   | default waiting on TD#207; all    |
 |                         |             |                   | four closed with PERF-004, and    |
 |                         |             |                   | PF-18 retired that default.       |
+|                         |             |                   | PERF-007: the twins in            |
+|                         |             |                   | perf/src/twin (pac_sw_p005,       |
+|                         |             |                   | pac_sw_tage, pac_sw_1p and        |
+|                         |             |                   | variants; the block and loop      |
+|                         |             |                   | tests), pac_RTL_1P                |
+|                         |             |                   | (perf007_rtl_1p, 210 rows), the   |
+|                         |             |                   | corrected-bundle rule model and   |
+|                         |             |                   | the reasons r_ftb_kind,           |
+|                         |             |                   | c_ftb_kind (PF-10, PF-11).        |
 | bp_arb_spec.md          | Draft       | --                | ADDED 2026-09-17. Had no row.     |
 |                         |             |                   | Sections 9 and 10 say "Section    |
 |                         |             |                   | removed", not stubs; TD#94 is     |
@@ -7818,12 +7892,6 @@ moves there in the planning update that closes it.
 |     |          | 4.36e9 instructions. Proposed: the rewritten conditional |
 |     |          | takes a predictor's direction, or not taken. Opened      |
 |     |          | session-086 (PA).                                        |
-| 216 | perf     | OPEN, REFERENCE. CAI AND JIMENEZ ARE ONE PREDICTOR in    |
-|     |          | tools/cbp2025: the same binary SHA-256, equal MispBr on  |
-|     |          | every trace, in the published results too (PERF-004      |
-|     |          | Phase 6). The reference field is ten predictors under    |
-|     |          | eleven names; outside pacino, report upstream if wanted. |
-|     |          | Opened session-086 (PA).                                 |
 | 217 | perf     | OPEN, TOOLS. A BASELINE COMPARISON TOOL: row by row by   |
 |     |          | study_set and trace, every column exact but the stamp    |
 |     |          | and timing (perf_decisions.md PF-9). Proposed by         |
@@ -7861,6 +7929,14 @@ moves there in the planning update that closes it.
 |     |          | 1. Revisit when the standalone performance model (PF-U9) |
 |     |          | exists and the two can be correlated. Opened session-087 |
 |     |          | (Jeff).                                                  |
+|     |          | MEASURED IN THE TWIN BY PERF-007: pac_SW_1P 6.6802 with  |
+|     |          | the fast path, 5.0122 without (+1.6679, 50Perc           |
+|     |          | conditional MPKI), an upper bound on the RTL's cost: the |
+|     |          | twin's counters are never evicted and train on every     |
+|     |          | resolution (perf_decisions.md PF-5, PF-10). Not measured |
+|     |          | on the current RTL tree; one RTL study with              |
+|     |          | ftb_fastpath_en 0 would give it. The ruling stands       |
+|     |          | (session-087).                                           |
 | 222 | tools    | OPEN, PROCESS. A STOP HOOK FOR THE IA (INFRA-017, not    |
 |     |          | written). BP-153's IA stopped twice with its DONE        |
 |     |          | checklist unmet and context free, and was restarted by   |
@@ -7882,6 +7958,35 @@ moves there in the planning update that closes it.
 |     |          | Check what drives and reads ftb_upd_hit_u0, and          |
 |     |          | ftb_upd_alloc and ftb_upd_inplace, perf006_baseline      |
 |     |          | against perf006_r8. Opened session-087 (PA).             |
+| 224 | bpu      | OPEN, RULE CHANGE FOR ACCEPTANCE (PERF-007). THE         |
+|     |          | ZERO-TRIP LOOP. The loop predictor raises cnf on an exit |
+|     |          | at a known count equal to past_itr, count 0 included     |
+|     |          | (loop_pred.sv:402-406; loop_pred_interfaces.md 398-473), |
+|     |          | so a backward branch not taken at its first instance,    |
+|     |          | once allocated by one taken instance, becomes a trusted  |
+|     |          | static not-taken prediction over TAGE after three such   |
+|     |          | exits (fp_6 pc 0x4c66b4: 523,345 of 539,432 trips 0).    |
+|     |          | Proposed LP_MIN_ITR 1: an exit below it sets cnf 0.      |
+|     |          | Built in the twin only (PAC_TWIN_LP_MINITR;              |
+|     |          | twin_loop_test fails at 0, passes at 1): -0.0595 50Perc  |
+|     |          | conditional MPKI with the fast path off, -0.0384 TAGE +  |
+|     |          | loop, -0.0045 all on; loop mispredicts 1,080,709 ->      |
+|     |          | 157,272. Not built in the RTL (needs LP_MIN_ITR in       |
+|     |          | bp_defines_pkg.sv, the compare in loop_pred.sv, a        |
+|     |          | tb_loop_pred case at both slot counts, a study).         |
+|     |          | LP_MIN_ITR 3 not measured. Jeff accepts or rejects.      |
+|     |          | Opened session-087 (PA).                                 |
+| 225 | perf     | OPEN, VERIFY. THE CORRECTED-BUNDLE CASE AT TWO SLOTS.    |
+|     |          | PERF-007 case (a): the harness's rule model built the    |
+|     |          | corrected bundle from an FTQ record that predecode       |
+|     |          | rewrote in the redirect's own cycle; the RTL reads the   |
+|     |          | entry as registered (ftq_npc.sv). Fixed in perf_fe.cc;   |
+|     |          | at one slot th_bundle_corr 7,404 / 12,355 -> 0. With the |
+|     |          | unfixed harness it was 0 at two slots, not explained.    |
+|     |          | PA's reading, unchecked: at two slots the rewrite leaves |
+|     |          | the earlier slot in the record. Confirm from one         |
+|     |          | two-slot case or state the cause. Opened session-087     |
+|     |          | (PA).                                                    |
 ---
 
 ## Open Items
