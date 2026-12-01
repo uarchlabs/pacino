@@ -1638,6 +1638,34 @@
 |     |          | the earlier slot in the record. Confirm from one         |
 |     |          | two-slot case or state the cause. Opened session-087     |
 |     |          | (PA).                                                    |
+| 224 | bpu      | CLOSED by BP-155 (6619090), session-087 (Jeff: "224 is   |
+|     |          | closed"). LP_MIN_ITR 1 in bp_defines_pkg.sv and          |
+|     |          | loop_pred.sv; tb_loop_pred TC29 fails at 0, passes at 1, |
+|     |          | both slot counts. Loop mispredicts 395,472 -> 22,117     |
+|     |          | (two slots); 50Perc conditional MPKI 7.7003 -> 7.6982.   |
+|     |          | LP_MIN_ITR 3 worse with the fast path on (+0.1138,       |
+|     |          | twin). loop_pred_interfaces.md, bp_cluster.md updated.   |
+|     |          | Was:                                                     |
+|     |          | OPEN, RULE CHANGE FOR ACCEPTANCE (PERF-007). THE         |
+|     |          | ZERO-TRIP LOOP. The loop predictor raises cnf on an exit |
+|     |          | at a known count equal to past_itr, count 0 included     |
+|     |          | (loop_pred.sv:402-406; loop_pred_interfaces.md 398-473), |
+|     |          | so a backward branch not taken at its first instance,    |
+|     |          | once allocated by one taken instance, becomes a trusted  |
+|     |          | static not-taken prediction over TAGE after three such   |
+|     |          | exits (fp_6 pc 0x4c66b4: 523,345 of 539,432 trips 0).    |
+|     |          | Proposed LP_MIN_ITR 1: an exit below it sets cnf 0.      |
+|     |          | Built in the twin only (PAC_TWIN_LP_MINITR;              |
+|     |          | twin_loop_test fails at 0, passes at 1): -0.0595 50Perc  |
+|     |          | conditional MPKI with the fast path off, -0.0384 TAGE +  |
+|     |          | loop, -0.0045 all on; loop mispredicts 1,080,709 ->      |
+|     |          | 157,272. Not built in the RTL (needs LP_MIN_ITR in       |
+|     |          | bp_defines_pkg.sv, the compare in loop_pred.sv, a        |
+|     |          | tb_loop_pred case at both slot counts, a study).         |
+|     |          | LP_MIN_ITR 3 not measured. Jeff accepts or rejects.      |
+|     |          | Opened session-087 (PA).                                 |
+|     |          | ACCEPTED (Jeff, session-087): "224 is accepted". BP-155  |
+|     |          | builds it in the RTL and measures it.                    |
 
 | 46 | ittage_cntrl.sv    | CLOSED. BP-038a did not close this in the tb.    |
 |    | missing trx_type   | Add trx_type input port (logic type) to          |

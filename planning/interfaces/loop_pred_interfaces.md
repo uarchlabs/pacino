@@ -454,13 +454,25 @@ AS BUILT by BP-122:
     finds the entry; a replaced entry is not written), recomputes
     the victim, and trains from the carried lp_curs / lp_curs_v:
       taken at a known count >= past_itr  -> cnf = 0
-      exit at a known count == past_itr   -> cnf++, age = max
+      exit at a known count == past_itr   -> cnf++ when the count is at
+                                             least LP_MIN_ITR, else
+                                             cnf = 0; age = max
       exit otherwise                      -> cnf = 0,
                                              past_itr = count
       unknown carried count               -> trains nothing
     These replace Update behavior cases 1 to 5 above, and the
     producer obligation "No recomputation at update" and the field
     note "No re-read of the table is performed".
+  - THE MINIMUM TRIP COUNT (TD#224, accepted by Jeff, session-087;
+    BUILT by BP-155): LP_MIN_ITR (bp_defines_pkg.sv, 1; overridable by
+    the define BP_LP_MIN_ITR for tests). A branch whose loop exits are
+    all at trip count 0 is never trusted. Before, after three such exits
+    it became trusted and predicted not taken every time, over TAGE
+    (PERF-007, fp_6 pc 0x4c66b4). tb_loop_pred TC29 tests it at both
+    slot counts (fails at 0, passes at 1). MEASURED (BP-155): loop
+    mispredicts 395,472 -> 22,117 at two slots, 50Perc conditional MPKI
+    7.7003 -> 7.6982. LP_MIN_ITR 3, in the twin, is worse with the fast
+    path on (+0.1138).
   - Of lp_pred_t's snapshot fields the update reads lp_idx, lp_tag,
     lp_curs and lp_curs_v only. No package change was made.
 

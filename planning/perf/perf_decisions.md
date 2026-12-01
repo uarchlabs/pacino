@@ -417,6 +417,24 @@ PF-5   A measured configuration is named by a release tag, <tag>, for
        weak after an FTB miss, and S5 drops LOW updates. Not measured on
        the current RTL tree. The ruling above stands until Jeff rules again
        (TD#221).
+       MEASURED ON THE CURRENT RTL BY BP-155 (bp155.csv, baseline_fpoff
+       against baseline, two slots, LP_MIN_ITR 1): the fast path off lowers
+       50Perc conditional MPKI 7.6982 -> 6.2329 (-1.4652), MPKI 8.4368 ->
+       6.9422, and cycles by 1.237% (1,908,197,151 -> 1,884,596,402). Every
+       group improves (compress -0.7051 to fp -2.0769); 98 of 105 traces
+       improve, 7 worsen (the worst fp_1 +0.2085). In the twin it costs
+       1.7229 at one slot and 1.7942 at two. The RTL's cost is lower: its
+       counters are lost at an FTB eviction and restart weak, S5 drops LOW
+       updates, and training happens at resolve. PERF-005's 0.6136 was on
+       the RTL before R2 and R4-R8; with better TAGE and SC, the branches the
+       fast path takes from them cost more. With the fast path off its rule
+       checks read 0 (fp_fired 0; the counters are still read and trained,
+       fp_reads 808,941,517).
+       DIRECTION (Jeff, session-087, after BP-155): "from this data the
+       fast path should be default OFF. Record this as a future change, put
+       it in a TD. We'll keep going with the current default (ON) to stay
+       apples/apples." ftb_fastpath_en stays 1 in this configuration;
+       TD#226 holds the change to OFF.
 
 ## 4. Measurement
 
@@ -557,6 +575,28 @@ PF-9   A result is keyed by its configuration name (PF-5) and the
        identity, cycles included. perf006_r8.csv stays the baseline on that
        evidence; whether to rerun it on the new harness is open (Jeff).
        Until then a study against it compares across the two digests.
+       CLOSED by BP-155: the tree rebuilt at LP_MIN_ITR 0 equals
+       perf006_r8.csv (two slots) and perf007_rtl_1p.csv (one slot) on
+       every simulated column at full length (int_16, fp_13, web_10,
+       web_20), and bp155.csv replaces the baseline (below).
+       THE BASELINE (BP-155, CURRENT; Jeff, session-087: "yes new
+       baseline"). The PERF-006 tree with PERF-007's harness and LP_MIN_ITR
+       1 (TD#224). perf/studies/bp155.sets over perf/studies/baseline.traces,
+       full length, the PF-5 configuration, the immediate backend, the
+       fetch rule, the real I-cache: sets baseline, baseline_oracle and
+       baseline_fpoff (the fast path off, PF-5), bin perf/build/bp155_s2,
+       NAME=bp155 make -C perf harness. perf/studies/bp155.csv, 315 rows,
+       every PF-11 check passing, digest 43431db2 (43431db234a3974ac260f16f
+       9ae11703c9b8741c8227fe6e0aab885a9a4f8efd), measured at 2b8a341 with
+       BP-155's changes uncommitted, committed as 6619090. 17,680 s for the
+       three sets. 50Perc conditional MPKI 7.6982, cycles 1,908,197,151;
+       oracle 1.0534, cycles 1,649,827,128. Against perf006_r8: 7.7003 ->
+       7.6982, cycles +0.0143%, loop mispredicts 395,472 -> 22,117. At one
+       slot: perf/studies/bp155_1p.sets and bp155_1p.csv (210 rows, digest
+       d1285569, 9,789 s), 8.2444 -> 8.2398. A study against the baseline
+       uses bp155.sets's baseline and baseline_oracle in place of
+       perf006_r8.sets; perf006_r8.csv stays the record of the tree before
+       LP_MIN_ITR.
        HOW TO RUN A STUDY AGAINST THE BASELINE:
          make -C perf harness
          make -C perf digest
@@ -668,7 +708,7 @@ PF-10  Three are compared (Jeff, session-084):
        nine times the storage. The step after it, labelled "what pacino adds
        around TAGE" and "the rest of the front end", includes pacino's own
        SC and loop predictor, which TAGE192 also has. The figures stand; the
-       labels above are corrected. PERF-007 (pac_SW_1P) and PERF-008
+       labels above are corrected. PERF-007 (pac_SW_1P) and BP-155
        (pac_SW_2P) replace this decomposition.
        THE REFERENCE STANDINGS (perf/cbp2025_rv_rerun.csv), 50Perc
        conditional MPKI, the mean of the 105, with storage N
@@ -728,15 +768,58 @@ PF-10  Three are compared (Jeff, session-084):
        READING (PA, session-087). (1) The fast path is the largest single
        cost measured so far; the twin's figure is an upper bound on the
        RTL's (PF-5). (2) The loop predictor buys almost nothing in the twin
-       (+0.0065 alone with TAGE; LP_MIN_ITR, accepted, TD#224, makes it
-       -0.0384) for 2.13 KB per slot. (3) Pacino's design without the fast path,
+       (+0.0065 alone with TAGE before LP_MIN_ITR; -0.0319 with it, BP-155)
+       for 2.13 KB per slot. (3) Pacino's design without the fast path,
        ideal, is 5.0122 at 171,008 b against cbp2016's 3.7124 at 523,355 b.
        (4) The second slot is better in the RTL, though twin_plan.md
        expected two copies to cost accuracy: it has twice the storage and
        fewer blocks, so fewer lookups and slower aging, against one branch
-       per FTB entry at one slot. BP-155's pac_SW_2P separates the
-       predictor's share from the front end's (pac_SW_2P moved from
-       PERF-008 to BP-155, Jeff, session-087).
+       per FTB entry at one slot. MEASURED by BP-155 (below): -0.1548 from
+       the predictors, -0.3868 from the front end.
+       MEASURED BY BP-155 (CURRENT; LP_MIN_ITR 1 in the twins and the RTL),
+       50Perc conditional MPKI, the mean of the 105, with N. PERF-007's
+       figures above are the record before LP_MIN_ITR.
+         pac_SW_TAGE              5.3719  135,168 b  perf007_sw_tage.csv
+         pac_SW_1P                6.6757  171,008 b  bp155_sw_1p.csv
+         pac_SW_1P fast path off  4.9527  171,008 b
+         TAGE + SC                4.9604  153,600 b
+         TAGE + loop              5.3400  152,576 b
+         pac_SW_2P                6.5209  342,016 b  bp155_sw_2p.csv
+         pac_SW_2P fast path off  4.7267  342,016 b
+         pac_RTL_1P               8.2398  171,008 b  bp155_1p.csv
+         pac_RTL_2P               7.6982  342,016 b  bp155.csv
+         pac_RTL_2P fast path off 6.2329  342,016 b  bp155.csv
+       The steps (negative: the first line mispredicts less):
+         pac_SW_2P - pac_SW_1P     -0.1548  two copies at their current
+                                            size, each trained by its own
+                                            slot; not separable from the
+                                            doubled storage
+         pac_RTL_1P - pac_SW_1P    +1.5641  the front end at one slot
+         pac_RTL_2P - pac_SW_2P    +1.1773  the front end at two slots
+         pac_RTL_2P - pac_RTL_1P   -0.5416  the second slot in the RTL:
+                                            -0.1548 the predictors,
+                                            -0.3868 the front end (a
+                                            remainder, not measured)
+         the fast path             +1.7229 twin one slot, +1.7942 twin
+                                   two slots, +1.4652 RTL two slots (PF-5)
+         pac_SW_1P - pac_SW_TAGE   +1.3037  each measured alone against
+                                            TAGE with the fast path off:
+                                            SC -0.4115, loop -0.0319;
+                                            the fast path +1.7229; their
+                                            sum 1.2795, the 0.0242 left
+                                            their interaction
+         pac_SW_1P - tage192       +3.2765  (pac_SW_2P +3.1217)
+       LP_MIN_ITR 3, twin, one slot: +0.1138 with the fast path on (the
+       short loops it stops trusting go to the fast path), -0.0061 off; 1
+       stays. In pac_SW_2P 6.31% of conditional branch addresses fall in
+       both slots at different times, 25.07% of conditional instances. SC's
+       control state (threshold, TC, the two choosers, br_imli, bb_hist,
+       last_back_pc) is one copy for both slots (sc_decisions.md 8,
+       sc_cntrl.sv); SC's tables, TAGE and the loop predictor are per slot.
+       In the twin slot 0's update reaches the shared state before slot 1 is
+       predicted; in the RTL both are predicted in one cycle. That difference
+       falls in the front-end remainder. Per group in BP-155's Results
+       Capture.
 
 ## 6. Checking the harness
 
@@ -837,10 +920,18 @@ PF-11  The harness is checked three ways, and a result is not used
          cbp2025_rv_counts.csv; each build prints its storage N. The twins
          (perf/Makefile twin): pac_sw_p005 (the PERF-005 mode; equals
          perf005_twin.csv exactly), pac_sw_tage (perf007_sw_tage.csv),
-         pac_sw_1p and its variants _fpoff, _sc, _lp (perf007_sw_1p.csv).
+         pac_sw_1p and its variants _fpoff, _sc, _lp (perf007_sw_1p.csv;
+         rerun at LP_MIN_ITR 1, with _m3 and _fpoff_m3 at 3,
+         bp155_sw_1p.csv); pac_sw_2p and pac_sw_2p_fpoff
+         (bp155_sw_2p.csv); pac_sw_2p_k1, the pac_SW_2P source at one slot,
+         which equals pac_sw_1p exactly (BP-155, 0 differences).
          A twin with SC, loop and fast path off equals perf007_sw_tage.csv
          exactly. Directed tests: make -C perf twin_block_test (the block
-         rules at one and two slots, 80 checks) and twin_loop_test.
+         rules at one and two slots, 80 checks), twin_loop_test, and
+         twin_slot_test (BP-155: a branch in slot 0 from one block start and
+         slot 1 from another is predicted and trained by that slot's copy,
+         from the block-start history; SC's control state is shared; 18
+         checks at two slots, 13 at one; three mutants each fail it).
          MEASURED by PERF-007: every run passes. This bullet named only
          perf005_twin.csv, PERF-005's twin, whose source pacino_twin.h
          PERF-007 replaced.
@@ -1099,4 +1190,9 @@ PF-U11 CLOSED session-086 (Jeff) by PF-15, veneers. It read: "Far
               N, the twins, the one-slot decomposition. PF-11: the twin
               check, the one-slot checks. TD#224 (LP_MIN_ITR) accepted,
               TD#225 closed (Jeff); pac_SW_2P moved to BP-155.
+  2026-12-01  session-087, after BP-155. PF-5: the fast path on the current
+              RTL, Jeff's direction (default OFF later, TD#226). PF-9: the
+              new baseline bp155.csv (Jeff); the harness-digest question
+              closed. PF-10: the BP-155 decomposition. PF-11: the twin check
+              names pac_SW_2P and twin_slot_test.
 ```

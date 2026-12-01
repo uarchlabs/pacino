@@ -112,6 +112,8 @@ Session-076.
     LP_ITR_BITS    = 14   -- iteration counter width
     LP_CNF_BITS    = 2    -- confidence counter width
     LP_AGE_BITS    = 8    -- age/replacement counter width
+    LP_MIN_ITR     = 1    -- minimum trip count: an exit below it sets
+                             cnf 0 (TD#224, BP-155)
     LP_N_SETS      = LP_TBL_ENTRIES / LP_TBL_WAYS
     LP_IDX_BITS    = $clog2(LP_N_SETS), min 1
 - Override: sits alongside uBTB in p1. The p1 mux selects the loop

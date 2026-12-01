@@ -284,6 +284,9 @@
 # CLOSED_TECH_DEBT.md, perf_decisions.md).
 # Updated when BP-155 was written, session-087 (PROJECT_STATUS.md,
 # CLOSED_TECH_DEBT.md, perf_decisions.md).
+# Updated after BP-155, session-087 (PROJECT_STATUS.md,
+# CLOSED_TECH_DEBT.md, perf_decisions.md, loop_pred_interfaces.md,
+# bp_cluster.md).
 # CLAUDE.md is checked from the repo root (UNKN) since session-074.
 # Usage: ./check_planning.sh [-v|--verbose] [root]
 #   root     the repo root, the directory that contains planning/;
@@ -327,14 +330,14 @@ UNKN="."
 # <location> is one of PLAN ARCH INTF TEST VERF SHOW OBSV PDOC PERF MISC UNKN. Blank lines and # are ignored.
 read -r -d '' FILES <<'EOF'
 PLAN  PROJECT_CORE.md                   7f8b5a2413fc
-PLAN  PROJECT_STATUS.md                 57a1246e12e2
-PLAN  CLOSED_TECH_DEBT.md               3ac0e9661f39
+PLAN  PROJECT_STATUS.md                 c1fbff21743f
+PLAN  CLOSED_TECH_DEBT.md               430349d3a76c
 PLAN  BLOG_GENERATION_PROCESS.md        830739c19059
 
 UNKN  CLAUDE.md                         f272df29b804
 
 ARCH  bp_arb_spec.md                    eed064d7ddef
-ARCH  bp_cluster.md                     20a0101a7f3f
+ARCH  bp_cluster.md                     ed17dd185eec
 ARCH  bp_history_decisions.md           d35d31b94594
 ARCH  cachegen_decisions.md             de8bfe4e9845
 ARCH  csr_decisions.md                  484fe6279bb8
@@ -392,7 +395,7 @@ INTF  itlb_l2tlb_interfaces.md    11a4dbe0981d
 INTF  ptw_mem_interfaces.md       a7bb1b8e3253
 INTF  ittage_interfaces.md        e1282d99a831
 INTF  l1i_ifu_interfaces.md       5267cfdffe1c
-INTF  loop_pred_interfaces.md     f700641358ec
+INTF  loop_pred_interfaces.md     6234b927e96e
 INTF  ras_interfaces.md           a74884b33209
 INTF  sc_interfaces.md            7936cbf21f43
 INTF  sc_table_interfaces.md      046c807dd24c
@@ -404,7 +407,7 @@ OBSV  new_user_decisions.md           77e5b27cdb2e
 SHOW  fe_demo_scenarios.md            575baed326ea
 SHOW  showcase_release_decisions.md   5aed9f2b3171
 
-PERF  perf_decisions.md               4d98ecde99a8
+PERF  perf_decisions.md               a92f22eff280
 
 EOF
 

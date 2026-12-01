@@ -6,7 +6,7 @@
  FILE:    PROJECT_STATUS.md
  SOURCE:  various
  STATUS:  DRAFT
- UPDATED: 2026-11-30
+ UPDATED: 2026-12-01
  CONTACT: Jeff Nye
 ```
 
@@ -14,6 +14,63 @@ Updated every session. Paste into Claude.ai at session start,
 along with the latest session_handoff-NNN.md and CLAUDE.md.
 
 Paste PROJECT_CORE.md only when methodology is under discussion.
+
+---
+## Session-087, continued: BP-155 recorded; the new baseline.
+
+BP-155 COMPLETE (6619090). regress.sh: 303 targets, 0 new failures,
+RESULT: PASS, run at the end after every change; only TC29's counts
+moved (sim_loop_pred 11548 -> 11560, _1slot 5765 -> 5771, cov_loop_pred,
+cov_bpu).
+
+- LP_MIN_ITR 1 IN THE RTL (TD#224): bp_defines_pkg.sv, loop_pred.sv;
+  tb_loop_pred TC29 fails at 0 and passes at 1, at both slot counts. Loop
+  mispredicts 395,472 -> 22,117 (two slots), 397,484 -> 23,135 (one);
+  50Perc conditional MPKI 7.7003 -> 7.6982 and 8.2444 -> 8.2398. 111
+  moved traces taken to their first divergence, one cause; the tree
+  rebuilt at LP_MIN_ITR 0 reproduces the old studies at full length.
+- pac_SW_2P: one TAGE, SC tables and loop predictor per slot, SC's
+  control state shared. Built at one slot it equals pac_SW_1P exactly;
+  twin_slot_test 18 / 13 checks, three mutants each caught. 6.5209
+  against pac_SW_1P 6.6757 (twice the storage; the two effects are not
+  separable).
+- THE SECOND SLOT in the RTL, -0.5416: -0.1548 the predictors, -0.3868
+  the front end (a remainder) (perf_decisions.md PF-10).
+- THE FAST PATH on the current RTL: +1.4652 (98 of 105 traces better
+  off, cycles -1.24%); twin 1.72-1.79 (PF-5).
+
+RULED (Jeff, session-087): "yes new baseline. 224 is closed". bp155.csv
+is the baseline (PF-9); the harness-digest question closes. On the fast
+path: "from this data the fast path should be default OFF. Record this
+as a future change, put it in a TD. We'll keep going with the current
+default (ON) to stay apples/apples." TD#226.
+
+PA ASSESSMENT (session-087): complete, accept, no gap. CASE 1 was the
+PA's error: the task said one SC per slot, but SC's control state is
+shared (sc_decisions.md 8); the IA found it in the RTL and fixed and
+tested it in the twin. The PA's PF-10 recording adds the fast path to
+the pac_SW_1P - pac_SW_TAGE breakdown, which the IA's text left out.
+Process: no early stop; the CPU cap exceeded for seconds (30 against
+24), caught and reported; the command-rule slips again (the fourth
+task). Their cause: Claude Code's native Linux build has no Grep or
+Glob tool; search goes through Bash, where grep and find run embedded
+ugrep and bfs. CLAUDE.md's rule names tools that do not exist. 25 min
+active, 15 h wall; the one-slot twin rerun took 4.4 h.
+
+FOR JEFF: (1) CLAUDE.md, Commands: the rule names Grep and Glob tools
+this build does not have; proposed text in the session reply. (2)
+Optional, the compaction line: before a compaction, the handoff note
+lists every unmet DONE item as the next steps.
+
+Module Status: bpu (LP_MIN_ITR), perf harness (BP-155). TECHNICAL DEBT.
+Closed: TD#224. Opened: TD#226.
+
+Documents changed, every one in check_planning.sh with its new checksum:
+PROJECT_STATUS.md, CLOSED_TECH_DEBT.md, perf_decisions.md,
+loop_pred_interfaces.md, bp_cluster.md.
+
+Next free: BP-156, SYS-003, DOC-017, INFRA-017, TOOLS-008, PERF-008,
+TD#227.
 
 ---
 ## Session-087, continued: TD#224 accepted, TD#225 closed; BP-155 written.
@@ -7276,6 +7333,12 @@ RESOLVED by BP-126 (session-077): T0 = 2'b10, TAGE_T0_SRAM_INIT_VALUE
 |                         |             |                   | corrected-bundle rule model and   |
 |                         |             |                   | the reasons r_ftb_kind,           |
 |                         |             |                   | c_ftb_kind (PF-10, PF-11).        |
+|                         |             |                   | BP-155: LP_MIN_ITR in loop_pred   |
+|                         |             |                   | (TC29); the twin at two slots     |
+|                         |             |                   | (pac_sw_2p, _fpoff, _k1;          |
+|                         |             |                   | twin_slot_test); the baseline     |
+|                         |             |                   | bp155.csv, bp155_1p.csv (PF-9,    |
+|                         |             |                   | PF-10).                           |
 | bp_arb_spec.md          | Draft       | --                | ADDED 2026-09-17. Had no row.     |
 |                         |             |                   | Sections 9 and 10 say "Section    |
 |                         |             |                   | removed", not stubs; TD#94 is     |
@@ -7991,26 +8054,19 @@ moves there in the planning update that closes it.
 |     |          | Check what drives and reads ftb_upd_hit_u0, and          |
 |     |          | ftb_upd_alloc and ftb_upd_inplace, perf006_baseline      |
 |     |          | against perf006_r8. Opened session-087 (PA).             |
-| 224 | bpu      | OPEN, RULE CHANGE FOR ACCEPTANCE (PERF-007). THE         |
-|     |          | ZERO-TRIP LOOP. The loop predictor raises cnf on an exit |
-|     |          | at a known count equal to past_itr, count 0 included     |
-|     |          | (loop_pred.sv:402-406; loop_pred_interfaces.md 398-473), |
-|     |          | so a backward branch not taken at its first instance,    |
-|     |          | once allocated by one taken instance, becomes a trusted  |
-|     |          | static not-taken prediction over TAGE after three such   |
-|     |          | exits (fp_6 pc 0x4c66b4: 523,345 of 539,432 trips 0).    |
-|     |          | Proposed LP_MIN_ITR 1: an exit below it sets cnf 0.      |
-|     |          | Built in the twin only (PAC_TWIN_LP_MINITR;              |
-|     |          | twin_loop_test fails at 0, passes at 1): -0.0595 50Perc  |
-|     |          | conditional MPKI with the fast path off, -0.0384 TAGE +  |
-|     |          | loop, -0.0045 all on; loop mispredicts 1,080,709 ->      |
-|     |          | 157,272. Not built in the RTL (needs LP_MIN_ITR in       |
-|     |          | bp_defines_pkg.sv, the compare in loop_pred.sv, a        |
-|     |          | tb_loop_pred case at both slot counts, a study).         |
-|     |          | LP_MIN_ITR 3 not measured. Jeff accepts or rejects.      |
-|     |          | Opened session-087 (PA).                                 |
-|     |          | ACCEPTED (Jeff, session-087): "224 is accepted". BP-155  |
-|     |          | builds it in the RTL and measures it.                    |
+| 226 | bpu      | OPEN, PERFORMANCE, DEFERRED. THE FAST PATH DEFAULT TO    |
+|     |          | OFF. BP-155 on the current RTL: ftb_fastpath_en 0 lowers |
+|     |          | 50Perc conditional MPKI 7.6982 -> 6.2329 (-1.4652), 98   |
+|     |          | of 105 traces better, cycles -1.237% (perf_decisions.md  |
+|     |          | PF-5); the twin 1.72-1.79. RULED (Jeff, session-087):    |
+|     |          | "from this data the fast path should be default OFF.     |
+|     |          | Record this as a future change, put it in a TD. We'll    |
+|     |          | keep going with the current default (ON) to stay         |
+|     |          | apples/apples." The change: ftb_fastpath_en 0 in the     |
+|     |          | PF-5 configuration and its RTL default, a new baseline.  |
+|     |          | When: Jeff decides; the fast path's latency is weighed   |
+|     |          | with the standalone performance model (PF-U9). See       |
+|     |          | TD#221. Opened session-087 (Jeff).                       |
 ---
 
 ## Open Items
