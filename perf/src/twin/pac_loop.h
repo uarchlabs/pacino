@@ -110,8 +110,9 @@ class PacLoop {
         e.curr_itr = 0;
         if (m.curs_v) {
           if (m.curs == e.past_itr) {
-            // PAC_TWIN_LP_MINITR (pac_cfg.h): proposed, a count below it
-            // builds no confidence. 0 is the rule (loop_pred.sv:402-406).
+            // PAC_TWIN_LP_MINITR (pac_cfg.h; TD#224): a count below it
+            // builds no confidence (loop_pred.sv's update, LP_MIN_ITR,
+            // BP-155). 0 is the rule before BP-155.
             if (m.curs < uint32_t(min_itr_)) e.cnf = 0;
             else if (e.cnf != CONF_LEVEL) e.cnf++;
             e.age = AGE_MAX;

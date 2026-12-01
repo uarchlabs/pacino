@@ -728,14 +728,15 @@ PF-10  Three are compared (Jeff, session-084):
        READING (PA, session-087). (1) The fast path is the largest single
        cost measured so far; the twin's figure is an upper bound on the
        RTL's (PF-5). (2) The loop predictor buys almost nothing in the twin
-       (+0.0065 alone with TAGE; a proposed rule, TD#224, makes it -0.0384)
-       for 2.13 KB per slot. (3) Pacino's design without the fast path,
+       (+0.0065 alone with TAGE; LP_MIN_ITR, accepted, TD#224, makes it
+       -0.0384) for 2.13 KB per slot. (3) Pacino's design without the fast path,
        ideal, is 5.0122 at 171,008 b against cbp2016's 3.7124 at 523,355 b.
        (4) The second slot is better in the RTL, though twin_plan.md
        expected two copies to cost accuracy: it has twice the storage and
        fewer blocks, so fewer lookups and slower aging, against one branch
-       per FTB entry at one slot. PERF-008's pac_SW_2P separates the
-       predictor's share from the front end's.
+       per FTB entry at one slot. BP-155's pac_SW_2P separates the
+       predictor's share from the front end's (pac_SW_2P moved from
+       PERF-008 to BP-155, Jeff, session-087).
 
 ## 6. Checking the harness
 
@@ -850,7 +851,7 @@ PF-11  The harness is checked three ways, and a result is not used
          registered in the redirect's cycle, without a predecode correction
          of that same cycle (ftq_npc.sv, redir_entry); before the fix,
          th_bundle_corr 7,404 / 12,355 at one slot, 0 at two (why 0 at two
-         is open, TD#225). Two reasons for the FTB region-tag alias (VA bits
+         was not pursued: Jeff, session-087, TD#225 closed). Two reasons for the FTB region-tag alias (VA bits
          58-40 outside the tag, TD#122's ruling): r_ftb_kind, a return
          decided at p2 by an FTB slot of another type, which takes no RAS
          peek (bp_cluster.sv:1292-1297) and is never M1 (TD#146);
@@ -1096,5 +1097,6 @@ PF-U11 CLOSED session-086 (Jeff) by PF-15, veneers. It read: "Far
               the twin. PF-6: the PERF-007 reason columns. PF-9: the
               harness after PERF-007. PF-10: the reference standings with
               N, the twins, the one-slot decomposition. PF-11: the twin
-              check, the one-slot checks.
+              check, the one-slot checks. TD#224 (LP_MIN_ITR) accepted,
+              TD#225 closed (Jeff); pac_SW_2P moved to BP-155.
 ```

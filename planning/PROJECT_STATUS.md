@@ -16,6 +16,39 @@ along with the latest session_handoff-NNN.md and CLAUDE.md.
 Paste PROJECT_CORE.md only when methodology is under discussion.
 
 ---
+## Session-087, continued: TD#224 accepted, TD#225 closed; BP-155 written.
+
+RULED (Jeff, session-087): "224 is accepted, no reason to proceed on
+225." LP_MIN_ITR 1 becomes the loop predictor's rule: an exit at a known
+count equal to past_itr raises cnf only at a count of at least
+LP_MIN_ITR; below it, cnf 0. TD#225 closed without work.
+
+PA CORRECTION: pac_SW_2P was left to PERF-008 by the PA's split of the
+twin work (Jeff asked why it was not done in PERF-007). Most of it was
+already built (block formation at either slot count); it moves to
+BP-155 with the RTL change.
+
+BP-155 WRITTEN (Jeff: "proceed with bp-155 and include fast path off
+set"): LP_MIN_ITR in bp_defines_pkg.sv and loop_pred.sv with a
+tb_loop_pred case at both slot counts; the twins rerun with it, and
+LP_MIN_ITR 3 for the record; pac_SW_2P (the second copy, each copy
+trained by its own slot) with a check that it equals pac_SW_1P at one
+slot and a copy-selection test; the RTL at two slots (baseline, oracle,
+fast path off) and at one; the full decomposition. Its two-slot study
+becomes the new baseline, which also answers the harness-digest
+question of PF-9. The fast-path-off set measures the fast path on the
+current RTL; the default stays (Jeff, session-087). About 7.6 h of
+studies.
+
+TECHNICAL DEBT. Closed: TD#225 (Jeff). Updated: TD#224 (accepted).
+
+Documents changed, every one in check_planning.sh with its new checksum:
+PROJECT_STATUS.md, CLOSED_TECH_DEBT.md, perf_decisions.md.
+
+Next free: BP-156, SYS-003, DOC-017, INFRA-017, TOOLS-008, PERF-008,
+TD#226.
+
+---
 ## Session-087, continued: PERF-007 recorded.
 
 PERF-007 COMPLETE (the software twin at one slot, and pac_RTL_1P).
@@ -60,15 +93,15 @@ RTL and was left as a proposal; its rejected alternative (LP_MIN_ITR 3)
 was not measured. Process: stopped once with cases open, against the
 DONE rule (the handoff note at compaction named the summary as the next
 step); the same CLAUDE.md slips as PERF-005 and PERF-006; 1h20m active,
-26h wall, two full one-slot reruns. perf/studies/perf007_rtl_1p_work/
-holds per-run files under studies/.
+26h wall, two full one-slot reruns.
 
 FOR JEFF: (1) the fast path: keep the ruling, or one current-tree RTL
 study with ftb_fastpath_en 0 (TD#221); (2) LP_MINITR, accept or reject
 (TD#224); (3) the baseline digest: keep perf006_r8 on PERF-007's
 equivalence evidence, or rerun it on the new harness (PF-9); (4)
 optional, a CLAUDE.md line: before a compaction, the handoff note lists
-every unmet DONE item as the next steps.
+every unmet DONE item as the next steps. (1) to (3) answered by the
+next entry; (4) open.
 
 Module Status: perf harness gains PERF-007. TECHNICAL DEBT. Closed:
 TD#216 (jimenez fixed and rerun). Updated: TD#221. Opened: TD#224,
@@ -7976,17 +8009,8 @@ moves there in the planning update that closes it.
 |     |          | tb_loop_pred case at both slot counts, a study).         |
 |     |          | LP_MIN_ITR 3 not measured. Jeff accepts or rejects.      |
 |     |          | Opened session-087 (PA).                                 |
-| 225 | perf     | OPEN, VERIFY. THE CORRECTED-BUNDLE CASE AT TWO SLOTS.    |
-|     |          | PERF-007 case (a): the harness's rule model built the    |
-|     |          | corrected bundle from an FTQ record that predecode       |
-|     |          | rewrote in the redirect's own cycle; the RTL reads the   |
-|     |          | entry as registered (ftq_npc.sv). Fixed in perf_fe.cc;   |
-|     |          | at one slot th_bundle_corr 7,404 / 12,355 -> 0. With the |
-|     |          | unfixed harness it was 0 at two slots, not explained.    |
-|     |          | PA's reading, unchecked: at two slots the rewrite leaves |
-|     |          | the earlier slot in the record. Confirm from one         |
-|     |          | two-slot case or state the cause. Opened session-087     |
-|     |          | (PA).                                                    |
+|     |          | ACCEPTED (Jeff, session-087): "224 is accepted". BP-155  |
+|     |          | builds it in the RTL and measures it.                    |
 ---
 
 ## Open Items

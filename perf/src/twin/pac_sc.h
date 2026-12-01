@@ -3,7 +3,9 @@
 // SPDX-FileCopyrightText: 2026 Jeff Nye <jeff@uarchlabs.com>
 //
 // pac_sc.h -- PACINO'S STATISTICAL CORRECTOR IN THE SOFTWARE TWIN (PERF-007
-// Phase 3). One copy per slot; the rules, each cited where applied:
+// Phase 3; the copies split by BP-155). The tables one copy per slot
+// (PacSc), the control state one copy (PacScCtl); the rules, each cited
+// where applied:
 //   the tables     ST0-ST3 512 x 6b counters, ST4 (BrIMLI) 1024 x 6b
 //                  (sc_decisions.md 6 :195-217; bp_defines_pkg.sv:464-476
 //                  SC_TBL_ENTRIES, SC_TBL_IDX, SC_TBL_CTR), init 0
@@ -40,6 +42,20 @@
 //   who trains     every conditional, whoever decided it
 //                  (ftb_confidence_override_rules.md 6; ftq_resolve.sv:
 //                  565, upd_sc_val for every COND)
+//   the copies     (BP-155) THE TABLES are per slot: "Each table contains
+//                  two RAMs, one for each prediction slot ... no conflict
+//                  or shared information between these RAMs"
+//                  (sc_decisions.md 6 :195-197). THE CONTROL STATE is one
+//                  copy, shared by the slots: threshold, TC, the two
+//                  choosers, br_imli, bb_hist, last_back_pc are scalar
+//                  registers (sc_decisions.md 8 :294-327; sc_cntrl.sv:31-
+//                  39, 213), so PacScCtl is held once by the twin and
+//                  passed to every slot's PacSc. Not in N: pacino_features
+//                  .md 2.9 counts no control register. The RTL's rule for
+//                  two updates in one cycle (the lowest-indexed slot drives
+//                  the shared state, sc_cntrl.sv:33-39, 407-410) has no
+//                  case in the twin, which updates one conditional at a
+//                  time; the update it drops is the front end's.
 #ifndef PAC_SC_H
 #define PAC_SC_H
 
@@ -47,6 +63,15 @@
 #include <cstring>
 
 #include "tage_hash.h"
+
+// SC's control state (sc_decisions.md 8), one copy for every slot. Reset
+// values as 8 :332-345.
+struct PacScCtl {
+  static const int THR_MID = 10;
+  int thr = THR_MID, tc = 0, ch_hi = 0, ch_med = 0;
+  uint32_t br_imli = 0, bb_hist = 0, lbp = 0;
+  void setup() { *this = PacScCtl{}; }
+};
 
 class PacSc {
  public:
@@ -58,7 +83,7 @@ class PacSc {
   static const int CTR_BITS = 6;
   static const int CTR_MAX = 31, CTR_MIN = -32;
   static const int LSUM_BITS = 10;
-  static const int THR_MIN = 1, THR_MID = 10, THR_MAX = 512;
+  static const int THR_MIN = 1, THR_MID = PacScCtl::THR_MID, THR_MAX = 512;
   static const int TC_MAX = 63, TC_MIN = -64;    // SC_TC_BITS 7
   static const int CH_MAX = 31, CH_MIN = -32;    // SC_CHOOSER_BITS 6
   enum { CH_NONE = 0, CH_MED = 1, CH_HIGH = 2 };
@@ -69,13 +94,11 @@ class PacSc {
     return b;
   }
 
-  void setup() {
+  // This slot's tables, and the control state it reads and trains (one
+  // copy for every slot, held by the caller).
+  void setup(PacScCtl* ctl) {
     std::memset(t_, 0, sizeof(t_));
-    thr_ = THR_MID;
-    tc_ = 0;
-    ch_hi_ = ch_med_ = 0;
-    br_imli_ = bb_hist_ = 0;
-    lbp_ = 0;
+    c_ = ctl;
   }
 
   // The prediction of a block's slot: start the block start, tk and post
@@ -83,13 +106,14 @@ class PacSc {
   bool predict(uint64_t start, bool tk, int post, const tg::Gh& gh,
                uint32_t phr10) {
     M& m = m_;
+    const PacScCtl& c = *c_;
     uint32_t base = uint32_t(start & 0x1fe) | (tk ? 1u : 0u);
     for (int t = 0; t < 4; t++) {
       uint32_t f = t ? gh.fold(HIST[t], FH) : 0;
       m.idx[t] = (base ^ f) & uint32_t(ENT[t] - 1);
     }
     uint32_t bpc = uint32_t(start >> 6) & 1023;
-    uint32_t fi = br_imli_ == 0 ? (phr10 & 1023) : br_imli_;
+    uint32_t fi = c.br_imli == 0 ? (phr10 & 1023) : c.br_imli;
     m.idx[4] = (bpc ^ fi ^ (bpc >> 4)) & uint32_t(ENT[4] - 1);
     int sum = 0;
     for (int t = 0; t < NT; t++) {
@@ -104,15 +128,15 @@ class PacSc {
     bool strong = post == 0 || post == 7;
     bool weak = post == 3 || post == 4;
     bool medium = !strong && !weak;
-    bool vlo = m.abs < (thr_ >> 1), vvlo = m.abs < (thr_ >> 2);
+    bool vlo = m.abs < (c.thr >> 1), vvlo = m.abs < (c.thr >> 2);
     m.ch = CH_NONE;
     if (m.lcl == tk) {
       m.fin = m.lcl;
     } else if (strong && vlo) {                  // corner 1
-      m.fin = ch_hi_ >= 0 ? m.lcl : tk;
+      m.fin = c.ch_hi >= 0 ? m.lcl : tk;
       m.ch = CH_HIGH;
     } else if (medium && vvlo) {                 // corner 2
-      m.fin = ch_med_ >= 0 ? m.lcl : tk;
+      m.fin = c.ch_med >= 0 ? m.lcl : tk;
       m.ch = CH_MED;
     } else {
       m.fin = m.lcl;                             // the general case: SC
@@ -121,39 +145,47 @@ class PacSc {
   }
 
   bool lcl() const { return m_.lcl; }
+  // The control state this copy reads and trains (slot_test.cc).
+  const PacScCtl& ctl() const { return *c_; }
 
   // The immediate update of the last prediction: res the outcome, pc the
-  // branch PC, target the resolved taken target.
+  // branch PC, target the resolved taken target. This slot's counters,
+  // then the shared control state.
   void update(bool res, uint64_t pc, uint64_t target) {
     const M& m = m_;
+    PacScCtl& c = *c_;
     bool wrong = m.lcl != res;
-    bool lo = m.abs < thr_;
+    bool lo = m.abs < c.thr;
     if (wrong || lo)
       for (int t = 0; t < NT; t++)
         t_[t][m.idx[t]] = int8_t(sat(m.ctr[t], res ? 1 : -1, CTR_MIN,
                                      CTR_MAX));
-    int tci = wrong ? sat(tc_, 1, TC_MIN, TC_MAX)
-                    : lo ? sat(tc_, -1, TC_MIN, TC_MAX) : tc_;
-    if (tci == TC_MAX) { tc_ = 0; thr_ = sat(thr_, 1, THR_MIN, THR_MAX); }
-    else if (tci == TC_MIN) { tc_ = 0; thr_ = sat(thr_, -1, THR_MIN, THR_MAX); }
-    else tc_ = tci;
+    int tci = wrong ? sat(c.tc, 1, TC_MIN, TC_MAX)
+                    : lo ? sat(c.tc, -1, TC_MIN, TC_MAX) : c.tc;
+    if (tci == TC_MAX) { c.tc = 0; c.thr = sat(c.thr, 1, THR_MIN, THR_MAX); }
+    else if (tci == TC_MIN) {
+      c.tc = 0;
+      c.thr = sat(c.thr, -1, THR_MIN, THR_MAX);
+    } else {
+      c.tc = tci;
+    }
     bool scm = m.lcl == res, tgm = m.tage == res;
     if (m.ch == CH_HIGH) {
-      if (scm) ch_hi_ = sat(ch_hi_, 1, CH_MIN, CH_MAX);
-      else if (tgm) ch_hi_ = sat(ch_hi_, -1, CH_MIN, CH_MAX);
+      if (scm) c.ch_hi = sat(c.ch_hi, 1, CH_MIN, CH_MAX);
+      else if (tgm) c.ch_hi = sat(c.ch_hi, -1, CH_MIN, CH_MAX);
     } else if (m.ch == CH_MED) {
-      if (scm) ch_med_ = sat(ch_med_, 1, CH_MIN, CH_MAX);
-      else if (tgm) ch_med_ = sat(ch_med_, -1, CH_MIN, CH_MAX);
+      if (scm) c.ch_med = sat(c.ch_med, 1, CH_MIN, CH_MAX);
+      else if (tgm) c.ch_med = sat(c.ch_med, -1, CH_MIN, CH_MAX);
     }
     uint32_t range = uint32_t(pc >> 6) & 1023;
     if (res && target < pc) {                    // BrIMLI
-      if ((lbp_ & 1024) && range == (lbp_ & 1023)) {
-        if (br_imli_ != 1023) br_imli_++;
+      if ((c.lbp & 1024) && range == (c.lbp & 1023)) {
+        if (c.br_imli != 1023) c.br_imli++;
       } else {
-        bb_hist_ = ((bb_hist_ << 1) ^ (lbp_ & 1023) ^ range) & 1023;
-        br_imli_ = 0;
+        c.bb_hist = ((c.bb_hist << 1) ^ (c.lbp & 1023) ^ range) & 1023;
+        c.br_imli = 0;
       }
-      lbp_ = 1024 | range;
+      c.lbp = 1024 | range;
     }
   }
 
@@ -174,8 +206,7 @@ class PacSc {
     return s >= (1 << (LSUM_BITS - 1)) ? s - (1 << LSUM_BITS) : s;
   }
   int8_t t_[NT][1024];
-  int thr_ = THR_MID, tc_ = 0, ch_hi_ = 0, ch_med_ = 0;
-  uint32_t br_imli_ = 0, bb_hist_ = 0, lbp_ = 0;
+  PacScCtl* c_ = nullptr;
   M m_;
 };
 

@@ -139,6 +139,17 @@ package bp_defines_pkg;
   parameter int LP_ITR_BITS    = 14; // iteration counter width
   parameter int LP_CNF_BITS    = 2;  // confidence counter width
   parameter int LP_AGE_BITS    = 8;  // age/replacement counter width
+  // The minimum trip count (TD#224, PERF-007; accepted by Jeff,
+  // session-087; built by BP-155). An exit at a known count equal to
+  // past_itr raises cnf only when the count is at least LP_MIN_ITR; an
+  // exit at a count below it sets cnf 0. So a branch whose exits are all
+  // at count 0 (not taken at its first instance) is never a trusted
+  // loop. BP_LP_MIN_ITR overrides it for a test build only: tb_loop_pred
+  // runs at 0 to show its LP_MIN_ITR case fails under the old rule.
+`ifndef BP_LP_MIN_ITR
+`define BP_LP_MIN_ITR 1
+`endif
+  parameter int LP_MIN_ITR     = `BP_LP_MIN_ITR;
 
   localparam int LP_N_SETS   = LP_TBL_ENTRIES / LP_TBL_WAYS; // = 64
   localparam int LP_IDX_BITS   = $clog2(LP_N_SETS);           // = 6

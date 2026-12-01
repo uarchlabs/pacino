@@ -116,6 +116,9 @@ module loop_pred #(
   } lp_ck_t;
 
   localparam logic [LP_ITR_BITS-1:0] ITR_MAX = {LP_ITR_BITS{1'b1}};
+  // bp_defines_pkg::LP_MIN_ITR (TD#224), one bit wider than a count so
+  // that any value up to 2^LP_ITR_BITS is representable.
+  localparam logic [LP_ITR_BITS:0]   MIN_ITR = (LP_ITR_BITS + 1)'(LP_MIN_ITR);
 
   // ----------------------------------------------------------------
   // Index and tag derivation (exact hashes required by spec).
@@ -351,8 +354,10 @@ module loop_pred #(
       //   taken     at a count at or beyond the learned trip count:
       //             the loop ran longer, confidence to zero
       //   not taken (the exit) at a known count: equal to the learned
-      //             trip count, confidence up and age to max; else
-      //             confidence to zero and the count is learned
+      //             trip count, confidence up and age to max, but a
+      //             count below LP_MIN_ITR sets confidence to zero
+      //             (TD#224); else confidence to zero and the count is
+      //             learned
       //   an unknown count trains nothing
       // curr_itr is the resolved count: taken steps it, the exit
       // clears it. It does not take part in prediction.
@@ -400,9 +405,18 @@ module loop_pred #(
           u_new.curr_itr = '0;
           if (upd_p0[s].lp_curs_v) begin
             if (upd_p0[s].lp_curs == u_entry.past_itr) begin
-              u_new.cnf = (u_entry.cnf == LP_CNF_BITS'(LP_CONF_LEVEL))
-                          ? u_entry.cnf
-                          : u_entry.cnf + LP_CNF_BITS'(1);
+              // TD#224 (BP-155): a count below LP_MIN_ITR builds no
+              // confidence, so a zero-trip branch is never trusted.
+              // count < MIN_ITR, written as count + 1 <= MIN_ITR: the
+              // form "x < 0" is a constant comparison (UNSIGNED) when
+              // LP_MIN_ITR is 0, the old rule's test build.
+              if (({1'b0, upd_p0[s].lp_curs} + (LP_ITR_BITS + 1)'(1)) <=
+                  MIN_ITR)
+                u_new.cnf = '0;
+              else
+                u_new.cnf = (u_entry.cnf == LP_CNF_BITS'(LP_CONF_LEVEL))
+                            ? u_entry.cnf
+                            : u_entry.cnf + LP_CNF_BITS'(1);
               u_new.age = {LP_AGE_BITS{1'b1}};
             end else begin
               u_new.cnf      = '0;

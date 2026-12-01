@@ -35,17 +35,19 @@
 // With both at 1 the block mode differs from the PERF-005 mode only in its
 // history (the per-block bundle), so a build with both reproduces
 // perf005_twin.csv exactly when the bundle carries PERF-005's bits.
-// A proposed rule (PERF-007 Phase 3, a RULE CHANGE FOR ACCEPTANCE; 0 is the
-// rule as loop_pred.sv:402-406 has it):
+// The loop predictor's minimum trip count (PERF-007 Phase 3 proposed it;
+// TD#224, accepted by Jeff, session-087; built in the RTL by BP-155 as
+// bp_defines_pkg LP_MIN_ITR 1, loop_pred.sv's update):
 //   PAC_TWIN_LP_MINITR     an exit at a trip count below it does not raise
-//                          the loop entry's confidence (cnf stays 0), so a
+//                          the loop entry's confidence (cnf set 0), so a
 //                          branch whose exits are at count 0 is never a
-//                          trusted loop. 0: every repeated count counts.
+//                          trusted loop. Default 1, matching the RTL. 0 is
+//                          the rule before BP-155 (perf007_sw_1p.csv).
 #ifndef PAC_CFG_H
 #define PAC_CFG_H
 
 #ifndef PAC_TWIN_LP_MINITR
-#define PAC_TWIN_LP_MINITR 0
+#define PAC_TWIN_LP_MINITR 1
 #endif
 
 #ifndef PAC_TWIN_DIAG_BRPC

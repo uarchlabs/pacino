@@ -81,8 +81,8 @@ CXXOPT  := -O2 -std=c++17 -Wall -Wextra
 PERFSRC := src
 
 .DEFAULT_GOAL := all
-.PHONY: all tools pt_gen harness twin twin_block_test twin_loop_test digest \
-        clean FORCE
+.PHONY: all tools pt_gen harness twin twin_block_test twin_loop_test \
+        twin_slot_test digest clean FORCE
 
 all: tools pt_gen harness
 
@@ -215,12 +215,21 @@ TWIN_OFF  := -DPAC_TWIN_SC=0 -DPAC_TWIN_LOOP=0 -DPAC_TWIN_FAST=0
 #   pac_sw_1p_fpoff  pac_SW_1P with the fast path off
 #   pac_sw_1p_sc     TAGE and SC alone
 #   pac_sw_1p_lp     TAGE and the loop predictor alone
-#   pac_sw_1p_m1, pac_sw_1p_fpoff_m1, pac_sw_1p_lp_m1  the three above
-#                    with the proposed loop rule PAC_TWIN_LP_MINITR=1
-#                    (pac_cfg.h; a RULE CHANGE FOR ACCEPTANCE, not PF-5)
+#   The loop rule is PAC_TWIN_LP_MINITR 1 in every twin (pac_cfg.h; TD#224,
+#   the RTL's LP_MIN_ITR since BP-155). PERF-007's pac_sw_1p_m1 twins were
+#   that rule as a proposal and are now pac_sw_1p, _fpoff and _lp.
+#   pac_sw_1p_m3, pac_sw_1p_fpoff_m3  pac_SW_1P and its fast-path-off
+#                    variant at PAC_TWIN_LP_MINITR 3, a result for the
+#                    record (BP-155 Phase 2), not PF-5
+#   pac_sw_2p        pac_SW_2P: pac_SW_1P at NUM_PRED_SLOTS 2, one copy of
+#                    TAGE, SC's tables and the loop predictor per slot
+#                    (BP-155 Phase 2; pac_twin.h)
+#   pac_sw_2p_fpoff  pac_SW_2P with the fast path off
+#   pac_sw_2p_k1     THE CHECK: the pac_SW_2P source at one slot, which
+#                    must equal pac_sw_1p row for row
 TWINS     := pac_sw_p005 pac_sw_tage pac_dg_hist pac_dg_brpc pac_sw_1p \
-             pac_sw_1p_fpoff pac_sw_1p_sc pac_sw_1p_lp pac_sw_1p_m1 \
-             pac_sw_1p_fpoff_m1 pac_sw_1p_lp_m1
+             pac_sw_1p_fpoff pac_sw_1p_sc pac_sw_1p_lp pac_sw_1p_m3 \
+             pac_sw_1p_fpoff_m3 pac_sw_2p pac_sw_2p_fpoff pac_sw_2p_k1
 DEFS_pac_sw_p005 := -DPAC_TWIN_P005=1 $(TWIN_OFF) -DPAC_TWIN_SLOTS=1
 DEFS_pac_sw_tage := -DPAC_TWIN_P005=0 $(TWIN_OFF) -DPAC_TWIN_SLOTS=1
 DEFS_pac_dg_hist := $(DEFS_pac_sw_tage) -DPAC_TWIN_DIAG_BRPC=1 \
@@ -235,9 +244,14 @@ DEFS_pac_sw_1p_sc    := $(TWIN_1P) -DPAC_TWIN_SC=1 -DPAC_TWIN_LOOP=0 \
                         -DPAC_TWIN_FAST=0
 DEFS_pac_sw_1p_lp    := $(TWIN_1P) -DPAC_TWIN_SC=0 -DPAC_TWIN_LOOP=1 \
                         -DPAC_TWIN_FAST=0
-DEFS_pac_sw_1p_m1       := $(DEFS_pac_sw_1p) -DPAC_TWIN_LP_MINITR=1
-DEFS_pac_sw_1p_fpoff_m1 := $(DEFS_pac_sw_1p_fpoff) -DPAC_TWIN_LP_MINITR=1
-DEFS_pac_sw_1p_lp_m1    := $(DEFS_pac_sw_1p_lp) -DPAC_TWIN_LP_MINITR=1
+DEFS_pac_sw_1p_m3       := $(DEFS_pac_sw_1p) -DPAC_TWIN_LP_MINITR=3
+DEFS_pac_sw_1p_fpoff_m3 := $(DEFS_pac_sw_1p_fpoff) -DPAC_TWIN_LP_MINITR=3
+TWIN_2P   := -DPAC_TWIN_P005=0 -DPAC_TWIN_SLOTS=2
+DEFS_pac_sw_2p       := $(TWIN_2P) -DPAC_TWIN_SC=1 -DPAC_TWIN_LOOP=1 \
+                        -DPAC_TWIN_FAST=1
+DEFS_pac_sw_2p_fpoff := $(TWIN_2P) -DPAC_TWIN_SC=1 -DPAC_TWIN_LOOP=1 \
+                        -DPAC_TWIN_FAST=0
+DEFS_pac_sw_2p_k1    := $(DEFS_pac_sw_1p)
 twin:
 	@mkdir -p $(TWIN_DIR)
 	$(Q)rsync -a --exclude '*.o' --exclude '*.a' $(TWIN_CBP)/lib \
@@ -271,6 +285,19 @@ twin_loop_test:
 	$(Q)$(CXX) $(CXXOPT) -I$(PERFSRC)/twin -I$(HSRC) -o $(LOOP_TEST) \
 	  $(PERFSRC)/twin/loop_test.cc
 	$(Q)$(LOOP_TEST) 1
+
+# THE SLOT TEST (BP-155 Phase 2): the directed test of the twin's copy
+# selection (src/twin/slot_test.cc, pac_twin.h S1-S5), built and run at
+# NUM_PRED_SLOTS 2 and 1. Exit 0 only when every check passes at both.
+SLOT_TEST := $(BUILD)/twin_slot_test
+twin_slot_test:
+	@mkdir -p $(BUILD)
+	$(Q)set -e; for k in 2 1; do \
+	  echo "[compiling]  $(SLOT_TEST)_k$$k"; \
+	  $(CXX) $(CXXOPT) -DPAC_TWIN_SLOTS=$$k -I$(PERFSRC)/twin -I$(HSRC) \
+	    -o $(SLOT_TEST)_k$$k $(PERFSRC)/twin/slot_test.cc; \
+	  $(SLOT_TEST)_k$$k; \
+	done
 
 # The stamp of the trees as they stand, with no build (TD#210): compare
 # it with a baseline row's sha, dirty and input_digest.

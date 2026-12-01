@@ -282,6 +282,8 @@
 # CLOSED_TECH_DEBT.md, perf_decisions.md).
 # Updated after PERF-007, session-087 (PROJECT_STATUS.md,
 # CLOSED_TECH_DEBT.md, perf_decisions.md).
+# Updated when BP-155 was written, session-087 (PROJECT_STATUS.md,
+# CLOSED_TECH_DEBT.md, perf_decisions.md).
 # CLAUDE.md is checked from the repo root (UNKN) since session-074.
 # Usage: ./check_planning.sh [-v|--verbose] [root]
 #   root     the repo root, the directory that contains planning/;
@@ -325,8 +327,8 @@ UNKN="."
 # <location> is one of PLAN ARCH INTF TEST VERF SHOW OBSV PDOC PERF MISC UNKN. Blank lines and # are ignored.
 read -r -d '' FILES <<'EOF'
 PLAN  PROJECT_CORE.md                   7f8b5a2413fc
-PLAN  PROJECT_STATUS.md                 a107af4c91bc
-PLAN  CLOSED_TECH_DEBT.md               82142cbed1e5
+PLAN  PROJECT_STATUS.md                 57a1246e12e2
+PLAN  CLOSED_TECH_DEBT.md               3ac0e9661f39
 PLAN  BLOG_GENERATION_PROCESS.md        830739c19059
 
 UNKN  CLAUDE.md                         f272df29b804
@@ -402,7 +404,7 @@ OBSV  new_user_decisions.md           77e5b27cdb2e
 SHOW  fe_demo_scenarios.md            575baed326ea
 SHOW  showcase_release_decisions.md   5aed9f2b3171
 
-PERF  perf_decisions.md               05d1a142f328
+PERF  perf_decisions.md               4d98ecde99a8
 
 EOF
 

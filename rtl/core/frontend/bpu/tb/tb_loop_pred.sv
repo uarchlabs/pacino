@@ -52,6 +52,11 @@
 //   TC28  a full set: each allocation whose victim is valid at a
 //         non-zero age decrements that age by one and allocates
 //         nothing; the victim is replaced only at age 0
+// BP-155 (TD#224, accepted by Jeff, session-087):
+//   TC29  the minimum trip count LP_MIN_ITR: a branch whose exits are
+//         all at count 0 is never trusted; a four-trip loop and a
+//         one-trip loop (the count LP_MIN_ITR) are trusted and never
+//         wrong. Fails when built with +define+BP_LP_MIN_ITR=0.
 //
 // Start state. Every test case begins with do_reset(), which drives
 // every input to its idle value and holds rstn low for two cycles.
@@ -1257,6 +1262,136 @@ module tb;
   endtask
 
   // ================================================================
+  // TC29: THE MINIMUM TRIP COUNT (TD#224, PERF-007 cases Z and L;
+  //       accepted by Jeff, session-087; built by BP-155). An exit at a
+  //       known count equal to past_itr raises cnf only when the count
+  //       is at least LP_MIN_ITR (1); below it the exit sets cnf 0.
+  //
+  // Every instance of the branch goes through p0, p1 and p2 (do_p2):
+  // the p2 read is the prediction used, the p2 advance takes the
+  // instance's outcome, and the resolution that follows carries the
+  // count the p2 read returned (lp_curs / lp_curs_v), as the FTQ does.
+  // One instance completes before the next starts.
+  //   Z  a backward branch taken once (the allocation), then not taken
+  //      at every one of 20 instances: every exit at count 0. Expected,
+  //      from the rule: never trusted at p2, cnf 0 at the end. Under
+  //      the old rule (LP_MIN_ITR 0): instance 1 carries an unknown
+  //      count (trains nothing, its exit makes the count known), 2 to 4
+  //      raise cnf to 3, and 5 to 20 are trusted: 16 of 20.
+  //   L  a loop of four taken iterations and an exit, 8 periods.
+  //      Period 0 allocates (count unknown until its exit); period 1's
+  //      exit carries 4 != past 0: past 4, cnf 0; the exits of periods
+  //      2, 3, 4 raise cnf to 1, 2, 3; period 5 is the first trusted.
+  //      Expected at either value: trusted in periods 5-7, 15
+  //      instances, every trusted direction right (count < past_itr).
+  //   B  the boundary: a loop of one taken iteration and an exit, the
+  //      count LP_MIN_ITR itself. The same derivation as L with past 1:
+  //      trusted in periods 5-7, 6 instances, never wrong.
+  // ================================================================
+  task automatic tc29(input int sl);
+    logic [VA_WIDTH-1:0] pcz, pcl, pcb;
+    lp_pred_t            p2;
+    lp_entry_t           e;
+    int                  ntr, nwrong, first, n;
+    logic                out;
+
+    // L and B run first, so that a build at LP_MIN_ITR 0 shows them
+    // passing before Z fails.
+    // ---- L: 8 periods of T T T T N ----
+    do_reset();
+    pcl    = VA_WIDTH'('h0002_9A00);
+    n      = 0;
+    ntr    = 0;
+    nwrong = 0;
+    first  = -1;
+    for (int per = 0; per < 8; per++) begin
+      for (int i = 0; i < 5; i++) begin
+        out = (i < 4);
+        do_p2(sl, pcl, 1'b1, out, FTQ_IDX_BITS'(n), p2);
+        send_upd(sl, mk_res(pcl, out, p2.lp_curs, p2.lp_curs_v));
+        n++;
+        if (p2.lp_pred_is_loop) begin
+          ntr++;
+          if (p2.lp_pred_taken != out) nwrong++;
+          if (first < 0) first = per;
+        end
+      end
+    end
+    e = lp_ent_of(sl, idx_of(pcl), 0);
+    $display("%s", $sformatf({"TC29 slot %0d L: LP_MIN_ITR %0d, trusted",
+             " %0d of 40, wrong %0d, first period %0d"}, sl, LP_MIN_ITR,
+             ntr, nwrong, first));
+    check($sformatf("TC29La.%s", sl_of(sl)),
+          (first == 5) && (ntr == 15) && (nwrong == 0),
+          $sformatf({"L: trusted from period 5, 15 instances, 0 wrong;",
+                     " got %0d, %0d, %0d"}, first, ntr, nwrong));
+    check($sformatf("TC29Lb.%s", sl_of(sl)),
+          (e.past_itr == LP_ITR_BITS'(4)) &&
+          (e.cnf == LP_CNF_BITS'(LP_CONF_LEVEL)),
+          "L: past_itr 4 and cnf LP_CONF_LEVEL at the end");
+
+    // ---- B: 8 periods of T N, the count LP_MIN_ITR ----
+    do_reset();
+    pcb    = VA_WIDTH'('h0002_9B00);
+    n      = 0;
+    ntr    = 0;
+    nwrong = 0;
+    first  = -1;
+    for (int per = 0; per < 8; per++) begin
+      for (int i = 0; i < 2; i++) begin
+        out = (i < 1);
+        do_p2(sl, pcb, 1'b1, out, FTQ_IDX_BITS'(n), p2);
+        send_upd(sl, mk_res(pcb, out, p2.lp_curs, p2.lp_curs_v));
+        n++;
+        if (p2.lp_pred_is_loop) begin
+          ntr++;
+          if (p2.lp_pred_taken != out) nwrong++;
+          if (first < 0) first = per;
+        end
+      end
+    end
+    $display("%s", $sformatf({"TC29 slot %0d B: LP_MIN_ITR %0d, trusted",
+             " %0d of 16, wrong %0d, first period %0d"}, sl, LP_MIN_ITR,
+             ntr, nwrong, first));
+    check($sformatf("TC29B.%s", sl_of(sl)),
+          (first == 5) && (ntr == 6) && (nwrong == 0),
+          $sformatf({"B: trusted from period 5, 6 instances, 0 wrong;",
+                     " got %0d, %0d, %0d"}, first, ntr, nwrong));
+
+    // ---- Z: allocation, then 20 exits at count 0 ----
+    do_reset();
+    pcz = VA_WIDTH'('h0002_9900);
+    n   = 0;
+    do_p2(sl, pcz, 1'b1, 1'b1, FTQ_IDX_BITS'(n), p2);
+    send_upd(sl, mk_res(pcz, 1'b1, p2.lp_curs, p2.lp_curs_v));
+    n++;
+    e = lp_ent_of(sl, idx_of(pcz), 0);
+    check($sformatf("TC29Za.%s", sl_of(sl)),
+          !p2.lp_hit && e.v && (e.tag == tag_of(pcz)) && !e.curs_v,
+          "Z: the taken backward miss allocates, count unknown");
+    ntr = 0;
+    for (int i = 0; i < 20; i++) begin
+      do_p2(sl, pcz, 1'b1, 1'b0, FTQ_IDX_BITS'(n), p2);
+      send_upd(sl, mk_res(pcz, 1'b0, p2.lp_curs, p2.lp_curs_v));
+      n++;
+      if (p2.lp_pred_is_loop) ntr++;
+    end
+    e = lp_ent_of(sl, idx_of(pcz), 0);
+    $display("%s", $sformatf({"TC29 slot %0d Z: LP_MIN_ITR %0d, trusted",
+             " at %0d of 20 zero-count exits, cnf %0d"}, sl, LP_MIN_ITR,
+             ntr, e.cnf));
+    check($sformatf("TC29Zb.%s", sl_of(sl)), ntr == 0,
+          $sformatf("Z: exits at count 0 must never be trusted, %0d were",
+                    ntr));
+    check($sformatf("TC29Zc.%s", sl_of(sl)),
+          (e.cnf == '0) && (e.past_itr == '0) && e.curs_v &&
+          (e.curs == '0),
+          $sformatf({"Z: cnf 0, past 0, count 0 known at the end;",
+                     " got cnf %0d past %0d"}, e.cnf, e.past_itr));
+    $display("TC29 slot %0d -- Minimum trip count: PASS", sl);
+  endtask
+
+  // ================================================================
   // TC14: SLOT INDEPENDENCE.
   //
   // For every ordered pair of distinct slots (a, b): drive an
@@ -1662,6 +1797,7 @@ module tb;
       tc26(sl);
       tc27(sl);
       tc28(sl);
+      tc29(sl);
     end
 
     // -- Slot retrofit set (TC14-TC17).
@@ -1686,7 +1822,7 @@ module tb;
     if (fail_count == 0) begin
       $display("tb_loop_pred: PASS=%0d FAIL=0 slots=%0d",
                check_count, NUM_PRED_SLOTS);
-      $display("ALL TC1-TC27 TESTS PASSED");
+      $display("ALL TC1-TC29 TESTS PASSED");
       $finish(0);
     end else begin
       $display("FAILURES DETECTED: %0d", fail_count);

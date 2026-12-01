@@ -1624,6 +1624,20 @@
 |     |          | Phase 6). The reference field is ten predictors under    |
 |     |          | eleven names; outside pacino, report upstream if wanted. |
 |     |          | Opened session-086 (PA).                                 |
+| 225 | perf     | CLOSED session-087 (Jeff): "no reason to proceed on      |
+|     |          | 225." No result depends on it: the fixed harness matches |
+|     |          | perf006_r8's at two slots (perf_decisions.md PF-9). Was: |
+|     |          | OPEN, VERIFY. THE CORRECTED-BUNDLE CASE AT TWO SLOTS.    |
+|     |          | PERF-007 case (a): the harness's rule model built the    |
+|     |          | corrected bundle from an FTQ record that predecode       |
+|     |          | rewrote in the redirect's own cycle; the RTL reads the   |
+|     |          | entry as registered (ftq_npc.sv). Fixed in perf_fe.cc;   |
+|     |          | at one slot th_bundle_corr 7,404 / 12,355 -> 0. With the |
+|     |          | unfixed harness it was 0 at two slots, not explained.    |
+|     |          | PA's reading, unchecked: at two slots the rewrite leaves |
+|     |          | the earlier slot in the record. Confirm from one         |
+|     |          | two-slot case or state the cause. Opened session-087     |
+|     |          | (PA).                                                    |
 
 | 46 | ittage_cntrl.sv    | CLOSED. BP-038a did not close this in the tb.    |
 |    | missing trx_type   | Add trx_type input port (logic type) to          |

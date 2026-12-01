@@ -1,0 +1,7 @@
+# BP-155 pac_RTL_1P: perf007_rtl_1p.sets's two sets (every value named as
+# there) on the repo tree of BP-155 (bp155.sets's tree: LP_MIN_ITR 1,
+# TD#224), at NUM_PRED_SLOTS 1. perf/build/bp155_s1, built from the tree by
+# NAME=bp155 make -C perf harness SLOTS=1. Over perf/studies/baseline.traces
+# (105). Compared with perf007_rtl_1p.csv (the tree before LP_MIN_ITR).
+baseline        bin=perf/build/bp155_s1/perf_fe --decode-lat fixed:0 --rename-lat fixed:0 --dispatch-lat fixed:0 --execute-lat fixed:0 --resolve-commit fixed:0 --take-rate fixed:8 --window 0 --icache real --mispredict-rule fetch
+baseline_oracle bin=perf/build/bp155_s1/perf_fe --decode-lat fixed:0 --rename-lat fixed:0 --dispatch-lat fixed:0 --execute-lat fixed:0 --resolve-commit fixed:0 --take-rate fixed:8 --window 0 --icache real --mispredict-rule fetch --oracle
