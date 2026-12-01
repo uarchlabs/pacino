@@ -1666,6 +1666,24 @@
 |     |          | Opened session-087 (PA).                                 |
 |     |          | ACCEPTED (Jeff, session-087): "224 is accepted". BP-155  |
 |     |          | builds it in the RTL and measures it.                    |
+| 223 | ftq      | CLOSED session-087, PA-direct, no simulation. ftb_cntrl  |
+|     |          | never reads ftb_upd_hit_u0 (an input at :150 only); its  |
+|     |          | in-place or allocate choice is its own readback, upd_hit |
+|     |          | = plru_rd_valid[way] & (upd_old.tag == upd_tag)          |
+|     |          | (ftb_cntrl.sv:512, TD#163). R8 changes the scheduler's   |
+|     |          | priority only. The unread input is a lint cleanup for a  |
+|     |          | later BP task. Checked against 73b5c89. Was:             |
+|     |          | OPEN, VERIFY. R8 AND THE FTB'S OWN HIT. R8 (PERF-006,    |
+|     |          | accepted) changes ftb_upd_hit, the hit term ftq_resolve  |
+|     |          | gives the scheduler. PERF-006 states it feeds only the   |
+|     |          | scheduler, and that ftb_cntrl's in-place or allocate     |
+|     |          | write uses ftb_upd[c].hit, unchanged (E20, E23). The     |
+|     |          | scheduler also drives ftq's output ftb_upd_hit_u0. If    |
+|     |          | that carries upd_hit to the FTB, R8 also turns an        |
+|     |          | in-place update into an allocation for a block that hit. |
+|     |          | Check what drives and reads ftb_upd_hit_u0, and          |
+|     |          | ftb_upd_alloc and ftb_upd_inplace, perf006_baseline      |
+|     |          | against perf006_r8. Opened session-087 (PA).             |
 
 | 46 | ittage_cntrl.sv    | CLOSED. BP-038a did not close this in the tb.    |
 |    | missing trx_type   | Add trx_type input port (logic type) to          |

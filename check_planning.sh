@@ -287,6 +287,8 @@
 # Updated after BP-155, session-087 (PROJECT_STATUS.md,
 # CLOSED_TECH_DEBT.md, perf_decisions.md, loop_pred_interfaces.md,
 # bp_cluster.md).
+# Updated session-087, TD#223 closed and the CLAUDE.md search rule
+# (CLAUDE.md, PROJECT_STATUS.md, CLOSED_TECH_DEBT.md).
 # CLAUDE.md is checked from the repo root (UNKN) since session-074.
 # Usage: ./check_planning.sh [-v|--verbose] [root]
 #   root     the repo root, the directory that contains planning/;
@@ -330,11 +332,11 @@ UNKN="."
 # <location> is one of PLAN ARCH INTF TEST VERF SHOW OBSV PDOC PERF MISC UNKN. Blank lines and # are ignored.
 read -r -d '' FILES <<'EOF'
 PLAN  PROJECT_CORE.md                   7f8b5a2413fc
-PLAN  PROJECT_STATUS.md                 c1fbff21743f
-PLAN  CLOSED_TECH_DEBT.md               430349d3a76c
+PLAN  PROJECT_STATUS.md                 21feffe60cf2
+PLAN  CLOSED_TECH_DEBT.md               6e7570ac331c
 PLAN  BLOG_GENERATION_PROCESS.md        830739c19059
 
-UNKN  CLAUDE.md                         f272df29b804
+UNKN  CLAUDE.md                         25dc83334671
 
 ARCH  bp_arb_spec.md                    eed064d7ddef
 ARCH  bp_cluster.md                     ed17dd185eec

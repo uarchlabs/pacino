@@ -16,6 +16,38 @@ along with the latest session_handoff-NNN.md and CLAUDE.md.
 Paste PROJECT_CORE.md only when methodology is under discussion.
 
 ---
+## Session-087, continued: TD#223 closed; CLAUDE.md search rule.
+
+TD#223 CLOSED, PA-direct, no simulation (Jeff: "lets do this and that
+other change to plans"). R8's hit does not reach the FTB's own write.
+ftq_ftb_sched drives ftb_upd_hit_u0 from the scheduled hit (:312), and
+ftb.sv passes it to ftb_cntrl (:150), but no logic in ftb_cntrl reads
+it: the in-place or allocate choice is ftb_cntrl's own readback,
+upd_hit = plru_rd_valid[way] & (upd_old.tag == upd_tag) (ftb_cntrl.sv
+:512, TD#163). The one other reader is a BASE_RTL-only branch of a
+check in tb_fe_top.sv:995. R8 changes the scheduler's priority only, as
+PERF-006 stated. Checked against 73b5c89. ftb_upd_hit_u0 is now an
+unread input of ftb_cntrl; its removal is a lint cleanup for a later BP
+task, no study.
+
+CLAUDE.MD, Commands (Jeff): Claude Code's native Linux build has no
+Grep or Glob tool since 2.1.117; search runs through Bash, where grep
+and find are the embedded ugrep and bfs. The rule named the missing
+tools, so every task since PERF-005 broke it. Replaced with: read with
+Read; search and list with grep and find through Bash; no file changed
+through the shell.
+
+TECHNICAL DEBT. Closed: TD#223.
+
+Documents changed, every one in check_planning.sh with its new checksum:
+CLAUDE.md, PROJECT_STATUS.md, CLOSED_TECH_DEBT.md.
+
+NEXT: the standalone performance model (ua-perf, PF-U9).
+
+Next free: BP-156, SYS-003, DOC-017, INFRA-017, TOOLS-008, PERF-008,
+TD#227.
+
+---
 ## Session-087, continued: BP-155 recorded; the new baseline.
 
 BP-155 COMPLETE (6619090). regress.sh: 303 targets, 0 new failures,
@@ -58,7 +90,8 @@ ugrep and bfs. CLAUDE.md's rule names tools that do not exist. 25 min
 active, 15 h wall; the one-slot twin rerun took 4.4 h.
 
 FOR JEFF: (1) CLAUDE.md, Commands: the rule names Grep and Glob tools
-this build does not have; proposed text in the session reply. (2)
+this build does not have; proposed text in the session reply (applied,
+next entry). (2)
 Optional, the compaction line: before a compaction, the handoff note
 lists every unmet DONE item as the next steps.
 
@@ -8043,17 +8076,6 @@ moves there in the planning update that closes it.
 |     |          | stop_hook_active prevents a loop. Not seen again since   |
 |     |          | BP-153 (Jeff, session-087): kept open, not tasked.       |
 |     |          | Opened session-087 (Jeff).                               |
-| 223 | ftq      | OPEN, VERIFY. R8 AND THE FTB'S OWN HIT. R8 (PERF-006,    |
-|     |          | accepted) changes ftb_upd_hit, the hit term ftq_resolve  |
-|     |          | gives the scheduler. PERF-006 states it feeds only the   |
-|     |          | scheduler, and that ftb_cntrl's in-place or allocate     |
-|     |          | write uses ftb_upd[c].hit, unchanged (E20, E23). The     |
-|     |          | scheduler also drives ftq's output ftb_upd_hit_u0. If    |
-|     |          | that carries upd_hit to the FTB, R8 also turns an        |
-|     |          | in-place update into an allocation for a block that hit. |
-|     |          | Check what drives and reads ftb_upd_hit_u0, and          |
-|     |          | ftb_upd_alloc and ftb_upd_inplace, perf006_baseline      |
-|     |          | against perf006_r8. Opened session-087 (PA).             |
 | 226 | bpu      | OPEN, PERFORMANCE, DEFERRED. THE FAST PATH DEFAULT TO    |
 |     |          | OFF. BP-155 on the current RTL: ftb_fastpath_en 0 lowers |
 |     |          | 50Perc conditional MPKI 7.6982 -> 6.2329 (-1.4652), 98   |

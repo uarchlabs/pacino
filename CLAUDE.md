@@ -83,9 +83,12 @@ production-quality outputs.
 
 ## Commands
 - Construct commands that minimize triggering a permissions request
-- Read, search and list files with the Read, Grep and Glob tools, not
-  with shell commands. A Bash command names its files by literal paths:
-  no shell variables, $(...) or backticks, loops, or xargs.
+- Read files with the Read tool, not with shell commands (cat, head,
+  tail, sed). Search and list with grep and find through Bash: this
+  build has no Grep or Glob tool. A Bash command names its files by
+  literal paths: no shell variables, $(...) or backticks, loops, or
+  xargs. No file is changed through the shell (no sed -i, no
+  redirects).
 - A command's own output may be filtered through a pipe (grep, head,
   tail, sort, uniq, wc, cut, awk) to keep it short. The exception is
   the regress.sh summary, which is taken whole. Reading a file is
